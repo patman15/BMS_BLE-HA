@@ -21,7 +21,7 @@ async def test_init_fail(
     bt_discovery: BluetoothServiceInfoBleak,
     hass: HomeAssistant,
 ) -> None:
-    """Test entry is unloaded correctly."""
+    """Test entries are unloaded correctly."""
 
     bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
     monkeypatch.setattr(

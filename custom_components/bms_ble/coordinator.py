@@ -53,7 +53,7 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
             "Initializing coordinator for %s (%s) as %s",
             self.name,
             self._mac,
-            bms_device.bms_name(),
+            bms_device.bms_descr(),
         )
 
         if service_info := async_last_service_info(
@@ -116,9 +116,8 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
         self.device_info.update(
             DeviceInfo(
                 name=bms_info.get("name") or self.name,
-                manufacturer=bms_info.get("manufacturer")
-                or self._device.INFO.get("manufacturer"),
-                model=bms_info.get("model") or self._device.INFO.get("model"),
+                manufacturer=bms_info.get("manufacturer"),
+                model=bms_info.get("model"),
                 sw_version=bms_info.get("sw_version") or bms_info.get("fw_version"),
                 hw_version=bms_info.get("hw_version"),
                 model_id=bms_info.get("model_id"),
