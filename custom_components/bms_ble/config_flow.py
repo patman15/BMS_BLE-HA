@@ -75,7 +75,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             "Device %s (%s) detected as '%s'",
             discovery_info.name,
             format_mac(discovery_info.address),
-            bms_class.bms_name(),
+            bms_class.bms_descr(),
         )
         return str(bms_class.module())
 
@@ -223,7 +223,7 @@ class OptionsFlowHandler(OptionsFlowWithReload):
                         probatio.Optional(CONF_PASSWORD): TextSelector(
                             TextSelectorConfig(
                                 type=TextSelectorType.PASSWORD,
-                                read_only=not bms_class.accept_secret,
+                                read_only=not bms_class.ACCEPT_SECRET,
                             )
                         ),
                         probatio.Optional(CONF_ADVANCED_OPTIONS): section(
