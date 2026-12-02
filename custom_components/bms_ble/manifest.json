@@ -110,6 +110,9 @@
       "service_uuid": "0000180f-0000-1000-8000-00805f9b34fb"
     },
     {
+      "service_uuid": "00002734-08c2-11e1-9073-0e8ac72e1001"
+    },
+    {
       "service_uuid": "0000af30-0000-1000-8000-00805f9b34fb"
     },
     {
@@ -153,6 +156,6 @@
   "issue_tracker": "https://github.com/patman15/BMS_BLE-HA/issues",
   "loggers": ["bleak_retry_connector", "aiobmsble"],
   "quality_scale": "silver",
-  "requirements": ["aiobmsble==1.0.0-beta.5"],
-  "version": "3.0.0-beta.4"
+  "requirements": ["aiobmsble@git+https://github.com/patman15/aiobmsble.git@338-add-support-for-changfa-rbt-bms"],
+  "version": "3.0.0-beta.5"
 }
