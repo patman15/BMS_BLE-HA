@@ -153,6 +153,7 @@
         "data_description": {
           "password": "Optional password to unlock device."
         },
+        "description": "The password option is only available if supported by the device.",
         "sections": {
           "advanced_options": {
             "data": {
@@ -164,8 +165,7 @@
             "name": "Advanced settings"
           }
         },
-        "title": "Connection options",
-        "description": "The password option is only available if supported by the device."
+        "title": "Connection options"
       }
     }
   }

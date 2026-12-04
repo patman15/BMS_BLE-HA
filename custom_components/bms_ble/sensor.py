@@ -7,7 +7,7 @@ from random import choice
 from statistics import fmean
 from typing import Any, Final, override
 
-from aiobmsble import BMSProblem, BMSSample, PackSample, Severity, TempSensor as TS
+from aiobmsble import BMSProblem, BMSSample, PackSample, Severity, TSKind
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -43,7 +43,7 @@ from .const import (
     ATTR_BATTERY_HEALTH,
     ATTR_CELL_VOLTAGES,
     ATTR_CURRENT,
-    ATTR_CYCLE_CAP,
+    ATTR_CYCLE_ENRG,
     ATTR_CYCLES,
     ATTR_DELTA_VOLTAGE,
     ATTR_DESIGN_CAP,
@@ -109,7 +109,7 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda data: (
-            fmean(s.value for s in ([t for t in temps if t.type == TS.T.CELL] or temps))
+            fmean(s.value for s in ([t for t in temps if t.kind == TSKind.CELL] or temps))
             if (temps := data.get("temperature"))
             else None
         ),
@@ -136,11 +136,11 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
     ),
     BmsEntityDescription(
         device_class=SensorDeviceClass.ENERGY_STORAGE,
-        key=ATTR_CYCLE_CAP,
+        key=ATTR_CYCLE_ENRG,
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
-        value_fn=lambda data: data.get("cycle_capacity"),
+        value_fn=lambda data: data.get("cycle_energy"),
     ),
     BmsEntityDescription(
         key=ATTR_CYCLES,
@@ -333,8 +333,8 @@ def _gen_temperature_sensors(
             descr,
             entity_category=EntityCategory.DIAGNOSTIC,
             entity_registry_enabled_default=False,
-            key=descr.key + f"-probe-{idx}-{sensor.type.name}",
-            translation_key=descr.key + f"_{sensor.type.name}".lower(),
+            key=descr.key + f"-probe-{idx}-{sensor.kind.name}",
+            translation_key=descr.key + f"_{sensor.kind.name}".lower(),
             translation_placeholders={"id": str(idx)},
             value_fn=value_fn,
         )
