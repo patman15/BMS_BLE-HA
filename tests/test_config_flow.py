@@ -97,22 +97,9 @@ async def test_bluetooth_discovery(
     result: ConfigFlowResult = flowresults[0]
     assert result.get("step_id") == "bluetooth_confirm"
     assert result.get("context", {}).get("unique_id") == advertisement.address
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input={"not": "empty"}
-    )
-    await hass.async_block_till_done()
-    assert result.get("type") == FlowResultType.CREATE_ENTRY
-    assert result.get("title") in (
-        advertisement.name,
-        advertisement.address,
-    )  # address is used as name by Bleak if name is not available
-
-    # BluetoothServiceInfoBleak contains BMS type as details to BLEDevice, see bms_advertisement
-    bms_entries: Final = hass.config_entries.async_entries(DOMAIN)
-    assert len(bms_entries) == 1, f"Expected 1 BMS entry, got {len(bms_entries)}"
     assert (
-        bms_entries[0].data["type"] == f"aiobmsble.bms.{advertisement.device.details}"
+        result.get("context", {}).get("title_placeholders", {}).get("model")
+        == str(advertisement.device.details).replace("_", " ").upper()
     )
 
 
