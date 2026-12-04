@@ -5,8 +5,9 @@ import logging
 from typing import Any, Final, override
 from uuid import UUID
 
-from aiobmsble import BMSConfig, BMSInfo, BMSSample, MatcherPattern
+from aiobmsble import BMSConfig, BMSInfo, BMSSample
 from aiobmsble.basebms import BaseBMS
+from aiobmsble.plugin import MatcherPattern
 from aiobmsble.utils import load_bms_plugins
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -16,7 +17,7 @@ from bleak.exc import BleakError
 from bleak.uuids import normalize_uuid_str
 from home_assistant_bluetooth import SOURCE_LOCAL, BluetoothServiceInfoBleak
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.bms_ble.config_flow import ConfigFlow
 from custom_components.bms_ble.const import DOMAIN
@@ -209,7 +210,7 @@ class MockBMS(BaseBMS):
             generate_ble_device(address="", details={"path": None}),
             BMSConfig(keep_alive=True),
         )
-        LOGGER.debug("%s init(), Test except: %s", MockBMS.bms_id(), str(exc))
+        LOGGER.debug("%s init(), Test except: %s", MockBMS.bms_descr(), str(exc))
         self._exception: Exception | None = exc
         self._ret_value: BMSSample = (
             ret_value
@@ -247,7 +248,7 @@ class MockBMS(BaseBMS):
     ) -> None:
         """Retrieve BMS data update."""
 
-    async def _async_update(self) -> BMSSample:
+    async def _update(self) -> BMSSample:
         """Update battery status information."""
         await self._connect()
 
@@ -274,7 +275,7 @@ class MockBleakClient(BleakClient):
         )  # call with address to avoid backend resolving
         self._connected: bool = False
         self._notify_callback: (
-            Callable[[BleakGATTCharacteristic, bytearray], None | Awaitable[None]]
+            Callable[[BleakGATTCharacteristic, bytearray], Awaitable[None] | None]
             | None
         ) = None
         self._disconnect_callback: Callable[[BleakClient], None] | None = (
@@ -313,7 +314,7 @@ class MockBleakClient(BleakClient):
         self,
         char_specifier: BleakGATTCharacteristic | int | str | UUID,
         callback: Callable[
-            [BleakGATTCharacteristic, bytearray], None | Awaitable[None]
+            [BleakGATTCharacteristic, bytearray], Awaitable[None] | None
         ],
         **kwargs,
     ) -> None:

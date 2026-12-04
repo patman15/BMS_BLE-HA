@@ -4,7 +4,7 @@ from typing import Final
 
 from habluetooth import BluetoothServiceInfoBleak
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -15,21 +15,20 @@ from .conftest import mock_config, mock_devinfo_min, mock_exception, mock_update
 
 @pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
 @pytest.mark.parametrize("swap", [False, True], ids=["devinfo", "update"])
-@pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_init_fail(
     monkeypatch: pytest.MonkeyPatch,
     swap: bool,
     bt_discovery: BluetoothServiceInfoBleak,
     hass: HomeAssistant,
 ) -> None:
-    """Test entry is unloaded correctly."""
+    """Test entries are unloaded correctly."""
 
     bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
     monkeypatch.setattr(
         f"{bms_class}.device_info", mock_devinfo_min if swap else mock_exception
     )
     monkeypatch.setattr(
-        f"{bms_class}.async_update", mock_exception if swap else mock_update_min
+        f"{bms_class}.update", mock_exception if swap else mock_update_min
     )
 
     trace_fct: dict[str, bool] = {"stop_called": False}
@@ -66,7 +65,6 @@ async def test_init_fail(
 
 
 @pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
-@pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_unload_entry(
     monkeypatch: pytest.MonkeyPatch,
     bool_fixture: bool,
@@ -84,7 +82,7 @@ async def test_unload_entry(
 
     bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
     monkeypatch.setattr(f"{bms_class}.device_info", mock_devinfo_min)
-    monkeypatch.setattr(f"{bms_class}.async_update", mock_update_min)
+    monkeypatch.setattr(f"{bms_class}.update", mock_update_min)
 
     async def mock_coord_shutdown(_self) -> None:
         trace_fct["shutdown_called"] = True

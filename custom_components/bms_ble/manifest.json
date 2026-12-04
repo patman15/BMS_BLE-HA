@@ -33,6 +33,12 @@
       "local_name": "PC-????"
     },
     {
+      "local_name": "SK12V*"
+    },
+    {
+      "local_name": "SK24V*"
+    },
+    {
       "local_name": "TBA-*"
     },
     {
@@ -56,6 +62,9 @@
       "manufacturer_id": 260
     },
     {
+      "manufacturer_id": 263
+    },
+    {
       "manufacturer_id": 770
     },
     {
@@ -68,24 +77,31 @@
       "manufacturer_id": 2117
     },
     {
+      "manufacturer_id": 4660
+    },
+    {
+      "manufacturer_id": 17868
+    },
+    {
+      "manufacturer_id": 21320
+    },
+    {
       "manufacturer_id": 54976
     },
     {
-      "manufacturer_id": 2117,
-      "manufacturer_data_start": [
-        20,
-        133
-      ]
+      "manufacturer_data_start": [20, 133],
+      "manufacturer_id": 2117
     },
     {
-      "manufacturer_id": 65535,
-      "manufacturer_data_start": [
-        78
-      ]
+      "manufacturer_data_start": [78],
+      "manufacturer_id": 65535
     },
     {
       "manufacturer_id": 21330,
       "service_uuid": "000003c1-0000-1000-8000-00805f9b34fb"
+    },
+    {
+      "service_data_uuid": "0000ffe1-0000-1000-8000-00805f9b34fb"
     },
     {
       "service_uuid": "00001000-0000-1000-8000-00805f9b34fb"
@@ -125,47 +141,18 @@
     },
     {
       "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-    },
-    {
-      "manufacturer_id": 770
-    },
-    {
-      "manufacturer_id": 771
-    },
-    {
-      "manufacturer_id": 258
-    },
-    {
-      "manufacturer_id": 260
-    },
-    {
-      "manufacturer_id": 1026
-    },
-    {
-      "manufacturer_id": 17868
-    },
-    {
-      "manufacturer_id": 21320
     }
   ],
-  "codeowners": [
-    "@patman15"
-  ],
+  "categories": ["energy.solar_batteries", "energy.meters_monitoring"],
+  "codeowners": ["@patman15"],
   "config_flow": true,
-  "dependencies": [
-    "bluetooth_adapters"
-  ],
+  "dependencies": ["bluetooth_adapters"],
   "documentation": "https://github.com/patman15/BMS_BLE-HA",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/patman15/BMS_BLE-HA/issues",
-  "loggers": [
-    "bleak_retry_connector",
-    "aiobmsble"
-  ],
+  "loggers": ["bleak_retry_connector", "aiobmsble"],
   "quality_scale": "silver",
-  "requirements": [
-    "aiobmsble @ git+https://github.com/patman15/aiobmsble.git@issue-840-new-bms-aces-energy-hfa"
-  ],
-  "version": "2.18.0"
+  "requirements": ["aiobmsble@git+https://github.com/patman15/aiobmsble.git@issue-840-new-bms-aces-energy-hfa"],
+  "version": "3.0.0-beta.5"
 }

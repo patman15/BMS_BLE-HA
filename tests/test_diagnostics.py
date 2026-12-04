@@ -5,7 +5,7 @@ from typing import Any, Final
 
 from habluetooth import BluetoothServiceInfoBleak
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.bms_ble.const import DOMAIN
 from custom_components.bms_ble.coordinator import BTBmsCoordinator
@@ -44,7 +44,6 @@ BMS_DEV: Final[dict[str, Any]] = {
 
 
 @pytest.mark.usefixtures("enable_bluetooth")
-@pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_diagnostics(
     monkeypatch: pytest.MonkeyPatch,
     bool_fixture: bool,
@@ -115,8 +114,8 @@ async def test_diagnostics(
             "connections": {(BT_DOMAIN, ce.unique_id)},
             "identifiers": {(BT_DOMAIN, ce.unique_id), (DOMAIN, ce.unique_id)},
             "name": ce.title,
-            "manufacturer": MockBMS.INFO.get("default_manufacturer"),
-            "model": MockBMS.INFO.get("default_model"),
+            "manufacturer": MockBMS.INFO.get("manufacturer"),
+            "model": MockBMS.INFO.get("model"),
             "sw_version": None,
             "hw_version": None,
             "model_id": None,
@@ -125,7 +124,7 @@ async def test_diagnostics(
         "bms_data": {
             "battery_charging": True,
             "current": 1.7,
-            "cycle_capacity": 247,
+            "cycle_energy": 247,
             "cycle_charge": 19,
             "cycles": 23,
             "power": 22.1,

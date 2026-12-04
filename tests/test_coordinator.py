@@ -5,14 +5,23 @@ import contextlib
 from typing import Final
 
 from aiobmsble import BMSSample
-from bleak.exc import BleakError
+from aiobmsble.exceptions import (
+    BMSAuthError,
+    BMSCommandRejectedError,
+    BMSConfigError,
+    BMSConnectionError,
+    BMSDataError,
+    BMSError,
+    BMSTimeoutError,
+    BMSUnsupportedError,
+)
 from habluetooth import BluetoothServiceInfoBleak
 import pytest
 
 from custom_components.bms_ble.const import (
     ATTR_CURRENT,
-    ATTR_CYCLE_CAP,
     ATTR_CYCLE_CHRG,
+    ATTR_CYCLE_ENRG,
     ATTR_CYCLES,
     ATTR_POWER,
     ATTR_PROBLEM,
@@ -27,7 +36,6 @@ from .conftest import MockBMS, mock_config
 
 
 @pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
-@pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_update(
     monkeypatch: pytest.MonkeyPatch,
     bool_fixture: bool,
@@ -62,7 +70,7 @@ async def test_update(
     assert result == {
         ATTR_VOLTAGE: 13,
         ATTR_CURRENT: 1.7,
-        ATTR_CYCLE_CAP: 247,
+        ATTR_CYCLE_ENRG: 247,
         ATTR_CYCLE_CHRG: 19,
         ATTR_CYCLES: 23,
         ATTR_POWER: 22.1,
@@ -85,7 +93,6 @@ async def test_update(
 
 
 @pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
-@pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_nodata(
     bt_discovery: BluetoothServiceInfoBleak, hass: HomeAssistant
 ) -> None:
@@ -110,9 +117,18 @@ async def test_nodata(
 
 @pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
 @pytest.mark.parametrize(
-    "mock_coordinator_exception", [TimeoutError, BleakError, EOFError]
+    "mock_coordinator_exception",
+    [
+        BMSConnectionError,
+        BMSTimeoutError,
+        BMSDataError,
+        BMSAuthError,
+        BMSConfigError,
+        BMSUnsupportedError,
+        BMSCommandRejectedError,
+        BMSError,
+    ],
 )
-@pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_update_exception(
     bt_discovery: BluetoothServiceInfoBleak,
     mock_coordinator_exception: Exception,
@@ -130,10 +146,10 @@ async def test_update_exception(
     await coordinator.async_refresh()
     assert not coordinator.last_update_success
     assert isinstance(coordinator.last_exception, UpdateFailed)
+    await coordinator.async_shutdown()
 
 
 @pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
-@pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_stale_recovery(
     monkeypatch: pytest.MonkeyPatch,
     bt_discovery: BluetoothServiceInfoBleak,
@@ -143,15 +159,13 @@ async def test_stale_recovery(
     flags: dict[str, bool] = {"disconnect_called": False}
     bms_data: Final[MockBMS] = MockBMS()
     bms_nodata: Final[MockBMS] = MockBMS(ret_value={})
-    bms_disconnect: Final[Callable[[MockBMS, bool], Awaitable[None]]] = (
-        MockBMS.disconnect
-    )
+    bms_disconnect: Final[Callable[..., Awaitable[None]]] = MockBMS.disconnect
 
-    async def _mock_disconnect(self, reset: bool = False) -> bool:
+    async def _mock_disconnect(self, *, reset: bool = False) -> bool:
         """Mock disconnect method."""
         flags["reset"] = reset
         flags["disconnect_called"] = True
-        await bms_disconnect(self, reset)
+        await bms_disconnect(self, reset=reset)
         return True
 
     monkeypatch.setattr(MockBMS, "disconnect", _mock_disconnect)

@@ -6,10 +6,7 @@ from typing import Final
 from aiobmsble import BMSMode, BMSSample
 from habluetooth import BluetoothServiceInfoBleak
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.bms_ble.const import BINARY_SENSORS, UPDATE_INTERVAL
 from homeassistant.config_entries import ConfigEntryState
@@ -25,7 +22,6 @@ SEN_PREFIX: Final[str] = "binary_sensor.config_test_dummy_bms"
 @pytest.mark.usefixtures(
     "enable_bluetooth", "patch_default_bleak_client", "patch_entity_enabled_default"
 )  # enable bluetooth, patch bleak client and enable all sensors
-@pytest.mark.parametrize("expected_lingering_timers", [True])
 async def test_update(
     monkeypatch: pytest.MonkeyPatch,
     bt_discovery: BluetoothServiceInfoBleak,
@@ -33,7 +29,7 @@ async def test_update(
 ) -> None:
     """Test binary sensor value updates through coordinator."""
 
-    async def patch_async_update(_self) -> BMSSample:
+    async def patch_update(_self) -> BMSSample:
         """Patch async ble device from address to return a given value."""
         return {
             "voltage": 17.0,
@@ -49,7 +45,7 @@ async def test_update(
 
     bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
     monkeypatch.setattr(f"{bms_class}.device_info", mock_devinfo_min)
-    monkeypatch.setattr(f"{bms_class}.async_update", mock_update_full)
+    monkeypatch.setattr(f"{bms_class}.update", mock_update_full)
 
     config: MockConfigEntry = mock_config()
     config.add_to_hass(hass)
@@ -71,7 +67,7 @@ async def test_update(
         assert state.state == ref_state
         assert not state.attributes.get(attribute)
 
-    monkeypatch.setattr(f"{bms_class}.async_update", patch_async_update)
+    monkeypatch.setattr(f"{bms_class}.update", patch_update)
 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=UPDATE_INTERVAL))
     await hass.async_block_till_done()

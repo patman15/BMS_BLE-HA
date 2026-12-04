@@ -3,12 +3,11 @@
 [![GitHub Release][releases-shield]][releases]
 [![License][license-shield]](LICENSE)
 [![Effort][effort-shield]](https://buymeacoffee.com/patman15)
-[![HACS][install-shield]](https://hacs.xyz/docs/use/)
+[![Marketplace][install-shield]](https://my.home-assistant.io/redirect/config_flow_start/?domain=bms_ble)
 
 This integration allows to monitor Bluetooth Low Energy (BLE) battery management systems (BMS) from within [Home Assistant](https://www.home-assistant.io/). After installation, no configuration is required. You can use the [ESPHome Bluetooth proxy][btproxy-url] to extend the Bluetooth coverage range. By using standard dashboard cards, it is easy to visualize the current state of remote batteries.
 
-![dashboard](https://github.com/user-attachments/assets/56136072-db44-4ffa-94e5-dc165d0fc1b4)
-
+<img width="702" height="350" alt="bms_ble" src="https://github.com/user-attachments/assets/69e4dccb-8cc4-43e3-ad86-83c70ed4ffb7" />
 
 * [Features](#features)
 * [Installation](#installation)
@@ -33,7 +32,7 @@ This integration allows to monitor Bluetooth Low Energy (BLE) battery management
 - 100% test coverage
 
 ### Supported Devices
-- 123\\SmartBMS (show up as `123\\SmartBMS`)
+- 123\\SmartBMS gen3 (show up as `123\\SmartBMS`)
 - ABC/SOK BMS (show up as `ABC-`&#x2026;, `SOK-`&#x2026;)
 - Allpowers power station
 - Buknuwo batteries (show up as `CDZG`&#x2026;), MEYULMOL batteries (show up as `MEY-`&#x2026;)
@@ -56,23 +55,23 @@ This integration allows to monitor Bluetooth Low Energy (BLE) battery management
 - Ective, Startcraft, Topband batteries (show up as `$PFLAC`&#x2026;, `NWJ20`&#x2026;, `ZM20`&#x2026;)
 - EG4 LL BMS
     - Sungold batteries
+- E&J Pro BMS (show up as `EJ`&#x2026;)
 - Eleksol batteries
+- Epoch Pro BMS
 - Felicity ESS (show up as `F10`&#x2026;) and FLB batteries (show up as `F07`&#x2026;)
 - Gobel Power BMS (show up as `BMS-`&#x2026;)
-    - Dyness AR1.2
+    - Dyness AR1.2, Dyness AR2.5
 - HumsiENK Smart BMS (show up as `HS`&#x2026;)
     - ECO-WORTHY (show up as `ECO....`)
 - JBD BMS, Jiabaida, Xiaoxiang (show up as `JBD-`&#x2026;)
     - accurat batteries, Aolithium batteries, BasenGreen, Bulltron, CHINS, Cloud Energy, DCHOUSE, ECO-WORTHY, Epoch batteries
     - Eleksol, Elfhub, Fritz Berger, JavaEnegy, LANPWR, Liontron, Lossigy, Norström, OGRPHY, Perfektium, RVPOWER, Ultimatron batteries
-    - SBL batteries (show up as `SBL-`&#x2026;), Supervolt v3 batteries (show up as `SX1`&#x2026;), Supervolt Jumbo (show up as `SJ-`&#x2026;)
+    - SBL batteries (show up as `SBL-`&#x2026;), Supervolt v3 batteries (show up as `SX1`&#x2026;), Supervolt Jumbo (show up as `SJ-`&#x2026;), Titan batteries (show up as `TITAN-`&#x2026;)
     - Vanvolt batteries (show up as `Vanvolt+`&#x2026;), Vatrer batteries
 - JK BMS, Jikong, (HW version &ge; 6 required)
 - KS48x00 series BMS (show up as `BL-`&#x2026;, `HSKS-`&#x2026; or `KS-`&#x2026;)
     - BEMORY, Braun Power batteries
     - Docan Energy/power, Vanvolt Arctic Pro, VoltPolska batteries
-- Redodo BMS
-    - ECO-WORTHY (show up as `T-12`&#x2026; or `T-24`&#x2026;), LiTime, Power Queen, Starry Sea batteries `S-*`&#x2026; or `SS-*`&#x2026;
 - Lithionics NeverDie smart BMS (show up as `Li.-`&#x2026;)
 - LiPower BMS
     - Ective batteries, Ective BM X monitor
@@ -82,15 +81,20 @@ This integration allows to monitor Bluetooth Low Energy (BLE) battery management
 - Pro BMS Smart Shunt
     - Foxwell BT630
     - Leagend CM100
+- Redodo BMS
+    - ECO-WORTHY (show up as `T-12`&#x2026; or `T-24`&#x2026;), LiTime, Power Queen, Starry Sea batteries `S-*`&#x2026; or `SS-*`&#x2026;
 - Renogy BMS, Renogy Pro BMS
+- Rolls VB series BMS
 - RoyPow (Fish) batteries
     - Lion Energy Safari
 - Pylontech RT series batteries (show up as `RT12`&#x2026;, `RT24`&#x2026;, `RT48`&#x2026;)
+- Saftkiste BMS
 - Saihang BMS (show up as `SH`&#x2026;)
-    - Anenji, Aninerel batteries
+    - Anenji, Aninerel, SANDISOLAR (show up as `HL`&#x2026;) batteries
 - Seplos v2 (show up as `BP[0-2]?`)
 - Seplos v3 (show up as `SP[00-199]B`&#x2026; or `CSY`&#x2026;)
     - CEG Carmine Energia Gratis (show up as `XZHX`&#x2026;)
+- SOK BMS (show up as `SK12V`&#x2026; or `SK24V`&#x2026;)
 - Super-B Epsilon BMS (show up as `Epsilon-`&#x2026;)
 - Super-B Epsilon v2 BMS (show up as `Epsilon`&#x2026;)
 - TDT BMS
@@ -114,32 +118,42 @@ If you would like to get your battery/BMS supported please consider raising a pu
 > 
 > **Do not rely** on the values to control actions that prevent battery damage, overheating (fire), or similar.
 
-Platform | Name | Unit | Description | Optional Attributes
+Platform | Entity | Unit | Description | Attributes
 -- | -- | -- | -- | --
-`binary_sensor` | battery charging | `bool` | indicates `True` if battery is charging | battery mode
-`sensor` | charge cycles | `#` | lifetime number of charge cycles | package charge cycles
-`sensor` | current | `A` | positive for charging, negative for discharging | balance current, heater current, package current
-`sensor` | power | `W` | positive for charging, negative for discharging
-`sensor` | runtime | `s` | remaining discharge time till SoC 0%, `unavailable` during idle/charging
-`sensor` | SoC | `%` | state of charge, range 100% (full) to 0% (battery empty) | package SoC
-`sensor` | stored energy | `Wh` | currently stored energy
-`sensor` | temperature | `°C` | (average) battery temperature | individual temperature values
-`sensor` | voltage | `V` | overall battery voltage | package voltage
-||||
-|||| **Diagnosis Sensors**
-`binary_sensor`* | balancer | `bool` | indicates `True` if the battery balancer is active | cell bit mask
-`binary_sensor`* | chrg mosfet | `bool` | indicates `True` if the BMS charge MOSFET is activated
-`binary_sensor`* | dischrg mosfet | `bool` | indicates `True` if the BMS discharge MOSFET is activated
-`binary_sensor`* | heater | `bool` | indicates `True` if the battery being heated
-`binary_sensor` | problem | `bool` | indicates `True` if the BMS reports an issue or plausibility checks on values fail | problem code
-`sensor` | delta cell voltage | `V` | maximum difference between any two cells in a pack | cell voltages
-`sensor` | design capacity | `Ah` | manufacturer design capacity
-`sensor`* | link quality  | `%` | successful BMS queries from the last hundred update periods
-`sensor`* | max cell voltage | `V` | overall highest cell voltage in the system | cell number
-`sensor`* | min cell voltage | `V` | overall lowest cell voltage in the system | cell number
-`sensor`* | RSSI          | `dBm`| received signal strength indicator
+`binary_sensor` | battery charging | `bool` | Indicates whether the battery is charging | battery mode
+`sensor` | battery level | `%` | State of charge: 100% is full and 0% is empty |
+`sensor` | battery health | `%` | Battery health, when provided by the BMS |
+`sensor` | current | `A` | Positive while charging and negative while discharging | Balance current and heater current, when provided
+`sensor` | cycles | `#` | Lifetime number of charge cycles |
+`sensor` | power | `W` | Positive while charging and negative while discharging |
+`sensor` | problem severity | `enum` | Worst reported problem level: `ok`, `info`, `warn`, `protect` or `fault` | Problem code
+`sensor` | problem description | `text` | Worst reported problem with severity, followed by a count of further problems (e.g. `Cell overvoltage (protect) +2`), or `OK` | `count`, `problems` (sorted worst first), `kinds`
+`sensor` | runtime | `h` (native: `s`) | Remaining discharge time to 0% SoC; unavailable while idle or charging |
+`sensor` | stored energy | `Wh` | Currently stored energy |
+`sensor` | temperature | `°C` | Average cell temperature, or average of all temperatures if no cell temperatures are reported |
+`sensor` | voltage | `V` | Overall battery voltage |
+**Diagnostic Entities**
 
-*) sensors are disabled by default, if required, [enable the entities](https://www.home-assistant.io/common-tasks/general/#enabling-or-disabling-entities).
+Platform | Entity | Unit | Description | Attributes
+-- | -- | -- | -- | --
+`binary_sensor`* | balancer | `bool` | Indicates whether the battery balancer is active | Cell states
+`binary_sensor`* | charge MOSFET | `bool` | Indicates whether the BMS charge MOSFET is activated |
+`binary_sensor`* | discharge MOSFET | `bool` | Indicates whether the BMS discharge MOSFET is activated |
+`binary_sensor`* | heater | `bool` | Indicates whether the battery is being heated |
+`binary_sensor` | problem | `bool` | Indicates whether the BMS reports an issue or a plausibility check fails | Problem code
+`sensor` | delta cell voltage | `V` | Maximum difference between any two cell voltages | Cell voltages
+`sensor` | design capacity | `Ah` | Manufacturer design capacity, when provided by the BMS |
+`sensor`* | highest cell voltage | `V` | Highest cell voltage |
+`sensor`* | highest cell voltage index | `#` | 1-based index of a cell at the highest voltage |
+`sensor`* | lowest cell voltage | `V` | Lowest cell voltage |
+`sensor`* | lowest cell voltage index | `#` | 1-based index of a cell at the lowest voltage |
+`sensor`* | link quality | `%` | Successful BMS queries over the last 100 update periods |
+`sensor`* | RSSI | `dBm` | Bluetooth received signal strength indicator |
+`sensor`* | individual temperatures | `°C` | One diagnostic sensor per temperature probe; created when at least two probes are reported |
+
+When the BMS reports multiple battery packs, pack-level sensors are added to a child device for each pack. These include battery level, health (when provided), current, cycles, power, stored energy, temperature, voltage, design capacity (when provided), and cell voltage diagnostics where available.
+
+*) Entities marked with an asterisk are disabled by default. If required, [enable the entities](https://www.home-assistant.io/common-tasks/general/#enabling-or-disabling-entities).
 
 ## Installation
 BMS_BLE is a default repository in [HACS](https://hacs.xyz/). Please follow the [guidelines on how to use HACS](https://hacs.xyz/docs/use/) if you haven't installed it yet. To add the integration to your Home Assistant instance, use this My button:
@@ -182,6 +196,12 @@ JBD BMS detection unfortunately needs to rely mainly on name patterns. If you re
 Some JBD boards are matched by MAC OUI. If config flow reports no devices while the pack is idle at 0&thinsp;A, BLE may not be
 advertising (similar to Elektronicx/Lithtech). Close the phone app, wake the pack briefly, and retry while it appears connectable in the
 <a href="https://my.home-assistant.io/redirect/bluetooth_advertisement_monitor/">advertisement monitor</a>.
+</details>
+<details><summary>Dometic Büttner</summary>
+The device requires a password / token that you can retrieve with these <a href="https://github.com/MartinusTech/ESP32-BLE-Reader-for-Buettner-Dometic-Tempra-TLB150-BMS/blob/main/docs/find-aen-token.md">instructions</a>.
+</details>
+<details><summary>Dyness Junior Box</summary>
+Although the box advertises via Bluetooth an <a href="https://github.com/patman15/BMS_BLE-HA/issues/633#issuecomment-6382939524">investigation</a> found no way to extract BMS data from that connection. Thus the box cannot be supported.
 </details>
 <details><summary>JK BMS firmware 19.30+</summary>
 Newer firmware of JK BMS seems to have a bug that causes [incompatibility with the Linux Bluetooth stack BlueZ](https://github.com/patman15/BMS_BLE-HA/issues/766#issuecomment-5337915104). 
@@ -311,15 +331,14 @@ template:
 ```
 There are plenty more functions you can use, please see [templating](https://www.home-assistant.io/docs/configuration/templating/).
 
-### I want to know the cell with the lowest voltage!
-Please follow the explanations in the previous question but use the following:
-
-Field | Content
--- | --
-State template | `{%- if has_value("sensor.smartbat_..._minimal_cell_voltage") %} {{ state_attr("sensor.smartbat_..._minimal_cell_voltage", "cell_number") }} {% else %} None {% endif -%}`
-
 ### I need a discharge sensor not the charging indicator, can I have that?
 Sure, use, e.g. a [threshold sensor](https://my.home-assistant.io/redirect/config_flow_start/?domain=threshold) based on the current to/from the battery. Negative means discharging, positive is charging.
+
+### How can I determine a faulty cell?
+
+Setup a graph that shows the highest/lowest cell voltage together with the highest/lowest cell voltage index. That way you can determine over time, which cell deviates the most and when. See the example below.
+<img width="474" height="468" alt="cell history graph" src="https://github.com/user-attachments/assets/5b8cbcb1-2234-465f-b173-9f4cf20d2623" />
+
 
 ### My BMS needs a pin, how can I enter it?
 
@@ -340,7 +359,6 @@ I would reconsider this position if vendors were to publish official documentati
 ## Outlook
 - Develop towards a [Home Assistant core integration](https://www.home-assistant.io/integrations/), support for https://github.com/home-assistant/core/pull/159556 needed!
 - Improvements to fulfill the [Home Assistant quality scale](https://www.home-assistant.io/docs/quality_scale/)
-- Implement sub-devices, e.g. batteries with multiple packs
 
 ## Thanks to
 all [contributors of aiobmsble](https://github.com/patman15/aiobmsble?tab=readme-ov-file#thanks-to) (the BMS library) for helping with making the integration better.
@@ -352,7 +370,7 @@ all [contributors of aiobmsble](https://github.com/patman15/aiobmsble?tab=readme
 [license-shield]: https://img.shields.io/github/license/patman15/BMS_BLE-HA?style=for-the-badge&color=orange&cacheSeconds=86400
 [releases-shield]: https://img.shields.io/github/release/patman15/BMS_BLE-HA.svg?style=for-the-badge&cacheSeconds=14400
 [releases]: https://github.com/patman15/BMS_BLE-HA/releases
-[effort-shield]: https://img.shields.io/badge/Effort%20spent-1235_hours-gold?style=for-the-badge&cacheSeconds=86400
-[install-shield]: https://img.shields.io/badge/dynamic/json?style=for-the-badge&color=green&label=HACS&suffix=%20Installs&cacheSeconds=15600&url=https://analytics.home-assistant.io/custom_integrations.json&query=$.bms_ble.total&cacheSeconds=14400
+[effort-shield]: https://img.shields.io/badge/Effort%20spent-1275_hours-gold?style=for-the-badge&cacheSeconds=86400
+[install-shield]: https://img.shields.io/badge/dynamic/json?style=for-the-badge&color=green&logo=home-assistant&logoColor=ccc&label=Marketplace&suffix=%20Installs&cacheSeconds=15600&url=https://analytics.home-assistant.io/custom_integrations.json&query=$.bms_ble.total&cacheSeconds=14400
 [btproxy-url]: https://esphome.io/components/bluetooth_proxy
 [custint-url]: https://www.home-assistant.io/common-tasks/general/#defining-a-custom-polling-interval
