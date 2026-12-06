@@ -349,6 +349,7 @@ async def test_problem_description(
             "a" * (MAX_LENGTH_STATE_STATE - len(" (warn) +1")) + " (warn) +1",
         ),
     ],
+    ids=["no_problems", "single_fault_truncated", "warn_with_count_truncated"]
 )
 def test_problem_description_state_length(
     problems: list[BMSProblem], expected: str
