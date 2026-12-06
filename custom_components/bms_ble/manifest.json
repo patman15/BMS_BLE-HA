@@ -6,6 +6,9 @@
       "local_name": "BMS-*"
     },
     {
+      "local_name": "CF_BMS_*"
+    },
+    {
       "local_name": "DXB-*"
     },
     {
@@ -153,6 +156,8 @@
   "issue_tracker": "https://github.com/patman15/BMS_BLE-HA/issues",
   "loggers": ["bleak_retry_connector", "aiobmsble"],
   "quality_scale": "silver",
-  "requirements": ["aiobmsble==1.0.0-beta.5"],
-  "version": "3.0.0-beta.4"
+  "requirements": [
+    "aiobmsble@git+https://github.com/patman15/aiobmsble.git@338-add-support-for-changfa-rbt-bms"
+  ],
+  "version": "3.0.0-beta.5"
 }
