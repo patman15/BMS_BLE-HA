@@ -235,6 +235,7 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         device_class=SensorDeviceClass.ENUM,
         entity_category=EntityCategory.DIAGNOSTIC,
         key=ATTR_PROBLEM_SEVERITY,
+        optional=True,
         options=[level.name.lower() for level in Severity],
         translation_key=ATTR_PROBLEM_SEVERITY,
         value_fn=lambda data: max(
@@ -244,6 +245,7 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
     BmsEntityDescription(
         entity_category=EntityCategory.DIAGNOSTIC,
         key=ATTR_PROBLEM_DESCRIPTION,
+        optional=True,
         translation_key=ATTR_PROBLEM_DESCRIPTION,
         value_fn=lambda data: _problem_description(data.get("problems", [])),
     ),
