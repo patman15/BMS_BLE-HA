@@ -259,7 +259,7 @@ async def test_problem_severity(
             problems=[
                 BMSProblem(PrbType.LOW_SOC, Severity.INFO, "info"),
                 BMSProblem(PrbType.CELL_IMBALANCE, Severity.WARN, "warn"),
-                BMSProblem(PrbType.CELL_OVERVOLTAGE, Severity.PROTECT, "protect"),
+                BMSProblem(PrbType.CELL_OV, Severity.PROTECT, "protect"),
             ],
         )
 
@@ -300,7 +300,7 @@ async def test_problem_description(
                 BMSProblem(PrbType.LOW_SOC, Severity.INFO, "Low SoC"),
                 BMSProblem(PrbType.CELL_IMBALANCE, Severity.WARN, "Cell imbalance"),
                 BMSProblem(
-                    PrbType.CELL_OVERVOLTAGE, Severity.PROTECT, "Cell overvoltage"
+                    PrbType.CELL_OV, Severity.PROTECT, "Cell overvoltage"
                 ),
             ],
         )
@@ -322,12 +322,12 @@ async def test_problem_description(
     assert state.state == "Cell overvoltage (protect) +2"
     assert state.attributes["count"] == 3
     assert [p["kind"] for p in state.attributes["problems"]] == [
-        PrbType.CELL_OVERVOLTAGE.value,
+        PrbType.CELL_OV.value,
         PrbType.CELL_IMBALANCE.value,
         PrbType.LOW_SOC.value,
     ]
     assert state.attributes["kinds"] == [
-        PrbType.CELL_OVERVOLTAGE.value,
+        PrbType.CELL_OV.value,
         PrbType.CELL_IMBALANCE.value,
         PrbType.LOW_SOC.value,
     ]

@@ -124,7 +124,7 @@ async def test_diagnostics(
         "bms_data": {
             "battery_charging": True,
             "current": 1.7,
-            "cycle_capacity": 247,
+            "cycle_energy": 247,
             "cycle_charge": 19,
             "cycles": 23,
             "power": 22.1,

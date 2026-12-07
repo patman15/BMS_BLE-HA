@@ -62,6 +62,9 @@
       "manufacturer_id": 260
     },
     {
+      "manufacturer_id": 263
+    },
+    {
       "manufacturer_id": 770
     },
     {
@@ -74,20 +77,24 @@
       "manufacturer_id": 2117
     },
     {
+      "manufacturer_id": 4660
+    },
+    {
+      "manufacturer_id": 17868
+    },
+    {
+      "manufacturer_id": 21320
+    },
+    {
       "manufacturer_id": 54976
     },
     {
-      "manufacturer_id": 2117,
-      "manufacturer_data_start": [
-        20,
-        133
-      ]
+      "manufacturer_data_start": [20, 133],
+      "manufacturer_id": 2117
     },
     {
-      "manufacturer_id": 65535,
-      "manufacturer_data_start": [
-        78
-      ]
+      "manufacturer_data_start": [78],
+      "manufacturer_id": 65535
     },
     {
       "manufacturer_id": 21330,
@@ -134,33 +141,6 @@
     },
     {
       "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-    },
-    {
-      "manufacturer_id": 770
-    },
-    {
-      "manufacturer_id": 771
-    },
-    {
-      "manufacturer_id": 258
-    },
-    {
-      "manufacturer_id": 260
-    },
-    {
-      "manufacturer_id": 263
-    },
-    {
-      "manufacturer_id": 1026
-    },
-    {
-      "manufacturer_id": 4660
-    },
-    {
-      "manufacturer_id": 17868
-    },
-    {
-      "manufacturer_id": 21320
     }
   ],
   "categories": [
@@ -186,5 +166,5 @@
   "requirements": [
     "aiobmsble @ git+https://github.com/patman15/aiobmsble.git@issue-879-lulis-battery-bms-lk86xx"
   ],
-  "version": "3.0.0-beta.3"
+  "version": "3.0.0-beta.4"
 }
