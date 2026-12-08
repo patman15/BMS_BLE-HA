@@ -5,7 +5,7 @@ from dataclasses import replace
 from functools import cached_property
 from random import choice
 from statistics import fmean
-from typing import Any, Final, override
+from typing import Any, Final, Literal, override
 
 from aiobmsble import BMSProblem, BMSSample, PackSample, Severity, TSKind
 
@@ -74,6 +74,8 @@ class BmsEntityDescription(SensorEntityDescription, frozen_or_thawed=True):
     attr_fn: Callable[[BMSSample | PackSample], dict[str, list[int | float]] | None] = (
         lambda data: None
     )
+    data_key: str | None = None
+    entity_type: Literal["bms", "rssi", "lq", "problem_description"] = "bms"
     optional: bool = False
     value_fn: Callable[[BMSSample | PackSample], float | int | str | None]
 
@@ -235,24 +237,32 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         device_class=SensorDeviceClass.ENUM,
         entity_category=EntityCategory.DIAGNOSTIC,
         key=ATTR_PROBLEM_SEVERITY,
+        data_key=ATTR_PROBLEMS,
         optional=True,
         options=[level.name.lower() for level in Severity],
         translation_key=ATTR_PROBLEM_SEVERITY,
-        value_fn=lambda data: max(
-            (p.level for p in data.get("problems", [])), default=Severity.OK
-        ).name.lower(),
+        value_fn=lambda data: (
+            max(
+                (p.level for p in data.get("problems", [])), default=Severity.OK
+            ).name.lower()
+            if "problems" in data
+            else None
+        ),
     ),
     BmsEntityDescription(
         entity_category=EntityCategory.DIAGNOSTIC,
         key=ATTR_PROBLEM_DESCRIPTION,
+        data_key=ATTR_PROBLEMS,
+        entity_type="problem_description",
         optional=True,
         translation_key=ATTR_PROBLEM_DESCRIPTION,
-        value_fn=lambda data: _problem_description(data.get("problems", [])),
+        value_fn=lambda data: _problem_description(data.get("problems")),
     ),
     BmsEntityDescription(
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
+        entity_type="rssi",
         key=ATTR_RSSI,
         native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -262,6 +272,7 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
     BmsEntityDescription(
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
+        entity_type="lq",
         key=ATTR_LQ,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -284,10 +295,12 @@ PACK_SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
 ]
 
 
-def _problem_description(problems: list[BMSProblem]) -> str:
+def _problem_description(problems: list[BMSProblem] | None) -> str | None:
     """Return the worst problem with its level and a count of others, within the state limit."""
+    if problems is None:
+        return None
     if not problems:
-        return "OK"
+        return str(Severity.OK.name.lower())
     ordered: Final = sorted(problems, key=lambda p: p.level, reverse=True)
     worst: Final = ordered[0]
     suffix: Final = f" ({worst.level.name.lower()})" + (
@@ -359,26 +372,23 @@ async def async_setup_entry(
     bms: Final = config_entry.runtime_data
     mac: Final = format_mac(config_entry.unique_id)
     entities: list[SensorEntity] = []
+    entity_types: Final = {
+        "rssi": RSSISensor,
+        "lq": LQSensor,
+        "problem_description": ProblemDescrSensor,
+    }
     for descr in SENSOR_TYPES:
-        if descr.key == ATTR_RSSI:
-            entities.append(RSSISensor(bms, descr, mac))
-            continue
-        if descr.key == ATTR_LQ:
-            entities.append(LQSensor(bms, descr, mac))
-            continue
-        if descr.key == ATTR_PROBLEM_DESCRIPTION:
-            entities.append(ProblemDescrSensor(bms, descr, mac))
-            continue
-        if descr.optional and descr.key not in bms.data:
+        if descr.optional and (descr.data_key or descr.key) not in bms.data:
             continue
         if descr.key == ATTR_TEMPERATURE:
             entities.extend(_gen_temperature_sensors(bms, descr, mac))
-        entities.append(BMSSensor(bms, descr, mac))
+        entity_type = entity_types.get(descr.entity_type, BMSSensor)
+        entities.append(entity_type(bms, descr, mac))
 
     pack_sensors: list[SensorEntity] = []
     for pack_idx, pack in enumerate(bms.data.get("packs", []), start=1):
         for descr in PACK_SENSOR_TYPES:
-            if descr.optional and descr.key not in pack:
+            if descr.optional and (descr.data_key or descr.key) not in pack:
                 continue
             if descr.key == ATTR_TEMPERATURE:
                 pack_sensors.extend(

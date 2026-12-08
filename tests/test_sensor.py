@@ -19,18 +19,16 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.bms_ble import sensor as sensor_module
 from custom_components.bms_ble.const import (
     ATTR_BALANCE_CUR,
+    ATTR_BATTERY_HEALTH,
     ATTR_CELL_VOLTAGES,
     ATTR_CURRENT,
     ATTR_CYCLES,
     ATTR_DELTA_VOLTAGE,
+    ATTR_DESIGN_CAP,
     ATTR_LQ,
     ATTR_POWER,
     ATTR_RUNTIME,
     DOMAIN,
-    LINK_SENSORS,
-    OPT_SENSORS,
-    PACK_SENSORS,
-    SENSORS,
     UPDATE_INTERVAL,
 )
 from homeassistant.config_entries import ConfigEntryState
@@ -46,7 +44,7 @@ from homeassistant.helpers.entity_component import async_update_entity
 import homeassistant.util.dt as dt_util
 
 from .bluetooth import inject_bluetooth_service_info_bleak
-from .conftest import mock_config, mock_devinfo_min
+from .conftest import PACK_SENSORS, SENSORS, mock_config, mock_devinfo_min
 
 DEV_NAME: Final[str] = "sensor.config_test_dummy_bms"
 PACK_NAME: Final[str] = "pack"
@@ -68,16 +66,20 @@ async def test_update(
             balance_current=-1.234,
             heater_current=2.5,
             battery_level=42,
+            battery_health=73,
             voltage=17.0,
             current=1.5,
             delta_cell_voltage=0.123,
+            design_capacity=200,
             temperature=[TS(43.86)],
             problem=True,
+            problems=[BMSProblem(PrbType.OTHER, Severity.WARN, "mock_problem")],
             problem_code=0x73,
             cell_voltages=[3.1, 3, 3.123],
             pack_count=2,
             packs=[
                 PackSample(
+                    battery_health=73,
                     battery_level=1.0,
                     current=-3.14,
                     cycles=0,
@@ -86,6 +88,7 @@ async def test_update(
                     cell_voltages=[4.1, 4],
                 ),
                 PackSample(
+                    battery_health=73,
                     battery_level=2.0,
                     current=2.71,
                     cycles=1,
@@ -99,8 +102,10 @@ async def test_update(
     _result_dict: Final[dict[str, str]] = {
         f"{DEV_NAME}_{ATTR_VOLTAGE}": "17.0",
         f"{DEV_NAME}_battery": "42",
+        f"{DEV_NAME}_{ATTR_BATTERY_HEALTH}": "73",
         f"{DEV_NAME}_{ATTR_TEMPERATURE}": "43.86",
         f"{DEV_NAME}_{ATTR_CURRENT}": "1.5",
+        f"{DEV_NAME}_{ATTR_DESIGN_CAP}": "200",
         f"{DEV_NAME}_stored_energy": STATE_UNKNOWN,
         f"{DEV_NAME}_{ATTR_CYCLES}": STATE_UNKNOWN,
         f"{DEV_NAME}_{ATTR_DELTA_VOLTAGE}": "0.123",
@@ -110,7 +115,10 @@ async def test_update(
         f"{DEV_NAME}_cell_with_lowest_voltage": "2",
         f"{DEV_NAME}_{ATTR_POWER}": STATE_UNKNOWN,
         f"{DEV_NAME}_{ATTR_RUNTIME}": STATE_UNKNOWN,
+        f"{DEV_NAME}_problem_severity": "warn",
+        f"{DEV_NAME}_problem_description": "mock_problem (warn)",
         f"{DEV_NAME}_{PACK_NAME}_1_battery": "1.0",
+        f"{DEV_NAME}_{PACK_NAME}_1_battery_health": "73",
         f"{DEV_NAME}_{PACK_NAME}_1_current": "-3.14",
         f"{DEV_NAME}_{PACK_NAME}_1_cycles": "0",
         f"{DEV_NAME}_{PACK_NAME}_1_delta_cell_voltage": STATE_UNKNOWN,
@@ -125,6 +133,7 @@ async def test_update(
         f"{DEV_NAME}_{PACK_NAME}_1_temperature": "52.2",
         f"{DEV_NAME}_{PACK_NAME}_1_voltage": "12.34",
         f"{DEV_NAME}_{PACK_NAME}_2_battery": "2.0",
+        f"{DEV_NAME}_{PACK_NAME}_2_battery_health": "73",
         f"{DEV_NAME}_{PACK_NAME}_2_current": "2.71",
         f"{DEV_NAME}_{PACK_NAME}_2_cycles": "1",
         f"{DEV_NAME}_{PACK_NAME}_2_delta_cell_voltage": STATE_UNKNOWN,
@@ -156,14 +165,12 @@ async def test_update(
     data: dict[str, str] = {  # check sensors only (ignore other platforms)
         entity.entity_id: entity.state for entity in hass.states.async_all(["sensor"])
     }
-    assert len(data) == (SENSORS - OPT_SENSORS) + LINK_SENSORS + PACK_SENSORS * 2
+    assert len(data) == len(SENSORS) + len(PACK_SENSORS) * 2
     assert (
         data
         == {
             f"{DEV_NAME}_{ATTR_LQ}": "0",
             f"{DEV_NAME}_signal_strength": STATE_UNKNOWN,
-            f"{DEV_NAME}_problem_severity": "ok",
-            f"{DEV_NAME}_problem_description": "OK",
         }
         | _result_dict
     )
@@ -188,8 +195,6 @@ async def test_update(
         == {
             f"{DEV_NAME}_{ATTR_LQ}": "66",  # initial update + one UPDATE_INTERVAL
             f"{DEV_NAME}_signal_strength": "-61",
-            f"{DEV_NAME}_problem_severity": "ok",
-            f"{DEV_NAME}_problem_description": "OK",
         }
         | _result_dict
     )
@@ -200,7 +205,7 @@ async def test_update(
         for entity in hass.states.async_all(["sensor"])
         if f"_{PACK_NAME}_" in entity.entity_id
     }
-    assert len(pack_states) == PACK_SENSORS * 2
+    assert len(pack_states) == len(PACK_SENSORS) * 2
 
     device_registry: dr.DeviceRegistry = dr.async_get(hass)
     parent: dr.DeviceEntry | None = device_registry.async_get_device_by_identifier(
@@ -299,9 +304,7 @@ async def test_problem_description(
             problems=[
                 BMSProblem(PrbType.LOW_SOC, Severity.INFO, "Low SoC"),
                 BMSProblem(PrbType.CELL_IMBALANCE, Severity.WARN, "Cell imbalance"),
-                BMSProblem(
-                    PrbType.CELL_OV, Severity.PROTECT, "Cell overvoltage"
-                ),
+                BMSProblem(PrbType.CELL_OV, Severity.PROTECT, "Cell overvoltage"),
             ],
         )
 
@@ -336,7 +339,7 @@ async def test_problem_description(
 @pytest.mark.parametrize(
     ("problems", "expected"),
     [
-        ([], "OK"),
+        ([], "ok"),
         (
             [BMSProblem(PrbType.OTHER, Severity.FAULT, "x" * 300)],
             "x" * (MAX_LENGTH_STATE_STATE - len(" (fault)")) + " (fault)",
@@ -349,13 +352,14 @@ async def test_problem_description(
             "a" * (MAX_LENGTH_STATE_STATE - len(" (warn) +1")) + " (warn) +1",
         ),
     ],
-    ids=["no_problems", "single_fault_truncated", "warn_with_count_truncated"]
+    ids=["no_problems", "single_fault_truncated", "warn_with_count_truncated"],
 )
 def test_problem_description_state_length(
     problems: list[BMSProblem], expected: str
 ) -> None:
     """Test that the problem description is never longer than the state limit."""
-    state: str = sensor_module._problem_description(problems)
+    state: str | None = sensor_module._problem_description(problems)
+    assert state is not None
     assert state == expected
     assert len(state) <= MAX_LENGTH_STATE_STATE
 
