@@ -242,30 +242,36 @@ class MockBMS(BaseBMS):
         )  # set fixed values for dummy battery
 
     @staticmethod
+    @override
     def matcher_dict_list() -> list[MatcherPattern]:
         """Provide BluetoothMatcher definition."""
         return [{"local_name": "mock", "connectable": True}]
 
     @staticmethod
+    @override
     def uuid_services() -> tuple[str, ...]:
         """Return list of services required by BMS."""
         return (normalize_uuid_str("cafe"),)
 
     @staticmethod
+    @override
     def uuid_rx() -> str:
         """Return characteristic that provides notification/read property."""
         return "feed"
 
     @staticmethod
+    @override
     def uuid_tx() -> str:
         """Return characteristic that provides write property."""
         return "cafe"
 
+    @override
     def _notification_handler(
         self, sender: BleakGATTCharacteristic, data: bytearray
     ) -> None:
         """Retrieve BMS data update."""
 
+    @override
     async def _update(self) -> BMSSample:
         """Update battery status information."""
         await self._connect()
