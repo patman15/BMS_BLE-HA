@@ -8,16 +8,17 @@ from habluetooth import BluetoothServiceInfoBleak
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.bms_ble.const import BINARY_SENSORS, UPDATE_INTERVAL
+from custom_components.bms_ble.const import UPDATE_INTERVAL
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant, State
 import homeassistant.util.dt as dt_util
 
 from .bluetooth import inject_bluetooth_service_info_bleak
-from .conftest import mock_config, mock_devinfo_min, mock_update_full
+from .conftest import BINARY_SENSORS, mock_config, mock_devinfo_min, mock_update_full
 
 SEN_PREFIX: Final[str] = "binary_sensor.config_test_dummy_bms"
+
 
 @pytest.mark.usefixtures(
     "enable_bluetooth", "patch_default_bleak_client", "patch_entity_enabled_default"
@@ -57,7 +58,7 @@ async def test_update(
 
     assert config in hass.config_entries.async_entries()
     assert config.state is ConfigEntryState.LOADED
-    assert len(hass.states.async_all(["binary_sensor"])) == BINARY_SENSORS
+    assert len(hass.states.async_all(["binary_sensor"])) == len(BINARY_SENSORS)
     for sensor, attribute, ref_state in (
         ("charging", "battery_mode", STATE_ON),
         ("problem", "problem_code", STATE_OFF),

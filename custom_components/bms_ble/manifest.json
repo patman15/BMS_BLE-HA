@@ -71,6 +71,9 @@
       "manufacturer_id": 771
     },
     {
+      "manufacturer_id": 784
+    },
+    {
       "manufacturer_id": 1026
     },
     {
@@ -151,9 +154,8 @@
     "@patman15"
   ],
   "config_flow": true,
-  "dependencies": [
-    "bluetooth_adapters"
-  ],
+  "connectivity": ["bluetooth"],
+  "dependencies": ["bluetooth_adapters"],
   "documentation": "https://github.com/patman15/BMS_BLE-HA",
   "integration_type": "device",
   "iot_class": "local_polling",
@@ -164,7 +166,7 @@
   ],
   "quality_scale": "silver",
   "requirements": [
-    "aiobmsble @ git+https://github.com/patman15/aiobmsble.git@issue-879-lulis-battery-bms-lk86xx"
+    "aiobmsble@git+https://github.com/patman15/aiobmsble.git@issue-879-lulis-battery-bms-lk86xx"
   ],
-  "version": "3.0.0-beta.4"
+  "version": "3.0.0-beta.5"
 }

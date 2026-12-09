@@ -5,7 +5,7 @@ from dataclasses import replace
 from functools import cached_property
 from random import choice
 from statistics import fmean
-from typing import Any, Final, override
+from typing import Any, Final, Literal, cast, override
 
 from aiobmsble import BMSProblem, BMSSample, PackSample, Severity, TSKind
 
@@ -74,6 +74,8 @@ class BmsEntityDescription(SensorEntityDescription, frozen_or_thawed=True):
     attr_fn: Callable[[BMSSample | PackSample], dict[str, list[int | float]] | None] = (
         lambda data: None
     )
+    data_key: str | None = None
+    entity_type: Literal["bms", "rssi", "lq", "problem_description"] = "bms"
     optional: bool = False
     value_fn: Callable[[BMSSample | PackSample], float | int | str | None]
 
@@ -115,17 +117,20 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         ),
     ),
     BmsEntityDescription(
-        attr_fn=lambda data: (
+        attr_fn=lambda data: cast(
+            dict[str, list[int | float]],
             (
-                {ATTR_BALANCE_CUR: [data.get("balance_current", 0.0)]}
-                if "balance_current" in data
-                else {}
-            )
-            | (
-                {ATTR_HEATER_CURRENT: [data.get("heater_current", 0.0)]}
-                if "heater_current" in data
-                else {}
-            )
+                (
+                    {ATTR_BALANCE_CUR: [data.get("balance_current", 0.0)]}
+                    if "balance_current" in data
+                    else {}
+                )
+                | (
+                    {ATTR_HEATER_CURRENT: [data.get("heater_current", 0.0)]}
+                    if "heater_current" in data
+                    else {}
+                )
+            ),
         ),
         device_class=SensorDeviceClass.CURRENT,
         key=ATTR_CURRENT,
@@ -172,7 +177,7 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         suggested_unit_of_measurement=UnitOfTime.HOURS,
         state_class=SensorStateClass.MEASUREMENT,
         translation_key=ATTR_RUNTIME,
-        value_fn=lambda data: data.get("runtime"),
+        value_fn=lambda data: cast(float | int | str | None, data.get("runtime")),
     ),
     BmsEntityDescription(
         attr_fn=lambda data: (
@@ -235,22 +240,35 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         device_class=SensorDeviceClass.ENUM,
         entity_category=EntityCategory.DIAGNOSTIC,
         key=ATTR_PROBLEM_SEVERITY,
+        data_key=ATTR_PROBLEMS,
+        optional=True,
         options=[level.name.lower() for level in Severity],
         translation_key=ATTR_PROBLEM_SEVERITY,
-        value_fn=lambda data: max(
-            (p.level for p in data.get("problems", [])), default=Severity.OK
-        ).name.lower(),
+        value_fn=lambda data: (
+            max(
+                (p.level for p in cast(list[BMSProblem], data.get("problems", []))),
+                default=Severity.OK,
+            ).name.lower()
+            if "problems" in data
+            else None
+        ),
     ),
     BmsEntityDescription(
         entity_category=EntityCategory.DIAGNOSTIC,
         key=ATTR_PROBLEM_DESCRIPTION,
+        data_key=ATTR_PROBLEMS,
+        entity_type="problem_description",
+        optional=True,
         translation_key=ATTR_PROBLEM_DESCRIPTION,
-        value_fn=lambda data: _problem_description(data.get("problems", [])),
+        value_fn=lambda data: _problem_description(
+            cast(list[BMSProblem] | None, data.get("problems"))
+        ),
     ),
     BmsEntityDescription(
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
+        entity_type="rssi",
         key=ATTR_RSSI,
         native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -260,6 +278,7 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
     BmsEntityDescription(
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
+        entity_type="lq",
         key=ATTR_LQ,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -282,10 +301,12 @@ PACK_SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
 ]
 
 
-def _problem_description(problems: list[BMSProblem]) -> str:
+def _problem_description(problems: list[BMSProblem] | None) -> str | None:
     """Return the worst problem with its level and a count of others, within the state limit."""
+    if problems is None:
+        return None
     if not problems:
-        return "OK"
+        return str(Severity.OK.name.lower())
     ordered: Final = sorted(problems, key=lambda p: p.level, reverse=True)
     worst: Final = ordered[0]
     suffix: Final = f" ({worst.level.name.lower()})" + (
@@ -357,26 +378,23 @@ async def async_setup_entry(
     bms: Final = config_entry.runtime_data
     mac: Final = format_mac(config_entry.unique_id)
     entities: list[SensorEntity] = []
+    entity_types: Final = {
+        "rssi": RSSISensor,
+        "lq": LQSensor,
+        "problem_description": ProblemDescrSensor,
+    }
     for descr in SENSOR_TYPES:
-        if descr.key == ATTR_RSSI:
-            entities.append(RSSISensor(bms, descr, mac))
-            continue
-        if descr.key == ATTR_LQ:
-            entities.append(LQSensor(bms, descr, mac))
-            continue
-        if descr.key == ATTR_PROBLEM_DESCRIPTION:
-            entities.append(ProblemDescrSensor(bms, descr, mac))
-            continue
-        if descr.optional and descr.key not in bms.data:
+        if descr.optional and (descr.data_key or descr.key) not in bms.data:
             continue
         if descr.key == ATTR_TEMPERATURE:
             entities.extend(_gen_temperature_sensors(bms, descr, mac))
-        entities.append(BMSSensor(bms, descr, mac))
+        entity_type = entity_types.get(descr.entity_type, BMSSensor)
+        entities.append(entity_type(bms, descr, mac))
 
     pack_sensors: list[SensorEntity] = []
     for pack_idx, pack in enumerate(bms.data.get("packs", []), start=1):
         for descr in PACK_SENSOR_TYPES:
-            if descr.optional and descr.key not in pack:
+            if descr.optional and (descr.data_key or descr.key) not in pack:
                 continue
             if descr.key == ATTR_TEMPERATURE:
                 pack_sensors.extend(
@@ -466,22 +484,7 @@ class PackSensor(BMSSensor):
         config_entry_id: str,
     ) -> None:
         """Initialize a pack sensor."""
-
-        def pack_data(data: BMSSample) -> PackSample | None:
-            packs = data.get("packs", [])
-            return packs[pack_index - 1] if len(packs) >= pack_index else None
-
-        def pack_value(data: BMSSample) -> float | int | str | None:
-            pack = pack_data(data)
-            return descr.value_fn(pack) if pack is not None else None
-
-        def pack_attr(data: BMSSample) -> dict[str, list[int | float]] | None:
-            if (pack := pack_data(data)) is None:
-                return None
-            return descr.attr_fn(pack)
-
-        pack_descr = replace(descr, attr_fn=pack_attr, value_fn=pack_value)
-        super().__init__(bms, pack_descr, unique_id)
+        super().__init__(bms, descr, unique_id)
         self._attr_unique_id = f"{DOMAIN}-{unique_id}-pack-{pack_index}-{descr.key}"
         self._pack_index = pack_index
         self._config_entry_id = config_entry_id
@@ -490,6 +493,24 @@ class PackSensor(BMSSensor):
             for domain, identifier in bms.device_info.get("identifiers", set())
             if domain == DOMAIN
         )
+
+    def _pack_data(self) -> PackSample | None:
+        packs = self.coordinator.data.get("packs", [])
+        return packs[self._pack_index - 1] if len(packs) >= self._pack_index else None
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, list[int | float]] | None:
+        """Return pack-specific state attributes."""
+        pack = self._pack_data()
+        return self.entity_description.attr_fn(pack) if pack is not None else None
+
+    @property
+    @override
+    def native_value(self) -> int | float | str | None:
+        """Return the pack sensor value."""
+        pack = self._pack_data()
+        return self.entity_description.value_fn(pack) if pack is not None else None
 
     @cached_property
     @override
