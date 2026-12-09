@@ -167,7 +167,7 @@
   ],
   "quality_scale": "silver",
   "requirements": [
-    "aiobmsble @ git+https://github.com/patman15/aiobmsble.git@issue-885-ective-lc-320s-lt-corete"
+    "aiobmsble@git+https://github.com/patman15/aiobmsble.git@main"
   ],
   "version": "3.0.0-beta.5"
 }
