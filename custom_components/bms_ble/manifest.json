@@ -72,7 +72,7 @@
     },
     {
       "manufacturer_id": 784
-    },    
+    },
     {
       "manufacturer_id": 1026
     },
@@ -146,29 +146,17 @@
       "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
     }
   ],
-  "categories": [
-    "energy.solar_batteries",
-    "energy.meters_monitoring"
-  ],
-  "codeowners": [
-    "@patman15"
-  ],
+  "categories": ["energy.solar_batteries", "energy.meters_monitoring"],
+  "codeowners": ["@patman15"],
   "config_flow": true,
-  "connectivity":  ["bluetooth"],
-  "dependencies": [
-    "bluetooth_adapters"
-  ],
+  "connectivity": ["bluetooth"],
+  "dependencies": ["bluetooth_adapters"],
   "documentation": "https://github.com/patman15/BMS_BLE-HA",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/patman15/BMS_BLE-HA/issues",
-  "loggers": [
-    "bleak_retry_connector",
-    "aiobmsble"
-  ],
+  "loggers": ["bleak_retry_connector", "aiobmsble"],
   "quality_scale": "silver",
-  "requirements": [
-    "aiobmsble@git+https://github.com/patman15/aiobmsble.git@main"
-  ],
+  "requirements": ["aiobmsble==1.0.0-beta.5"],
   "version": "3.0.0-beta.5"
 }
