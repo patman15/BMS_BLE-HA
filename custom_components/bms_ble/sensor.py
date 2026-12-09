@@ -5,7 +5,7 @@ from dataclasses import replace
 from functools import cached_property
 from random import choice
 from statistics import fmean
-from typing import Any, Final, Literal, override
+from typing import Any, Final, Literal, cast, override
 
 from aiobmsble import BMSProblem, BMSSample, PackSample, Severity, TSKind
 
@@ -117,17 +117,20 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         ),
     ),
     BmsEntityDescription(
-        attr_fn=lambda data: (
+        attr_fn=lambda data: cast(
+            dict[str, list[int | float]],
             (
-                {ATTR_BALANCE_CUR: [data.get("balance_current", 0.0)]}
-                if "balance_current" in data
-                else {}
-            )
-            | (
-                {ATTR_HEATER_CURRENT: [data.get("heater_current", 0.0)]}
-                if "heater_current" in data
-                else {}
-            )
+                (
+                    {ATTR_BALANCE_CUR: [data.get("balance_current", 0.0)]}
+                    if "balance_current" in data
+                    else {}
+                )
+                | (
+                    {ATTR_HEATER_CURRENT: [data.get("heater_current", 0.0)]}
+                    if "heater_current" in data
+                    else {}
+                )
+            ),
         ),
         device_class=SensorDeviceClass.CURRENT,
         key=ATTR_CURRENT,
@@ -174,7 +177,7 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         suggested_unit_of_measurement=UnitOfTime.HOURS,
         state_class=SensorStateClass.MEASUREMENT,
         translation_key=ATTR_RUNTIME,
-        value_fn=lambda data: data.get("runtime"),
+        value_fn=lambda data: cast(float | int | str | None, data.get("runtime")),
     ),
     BmsEntityDescription(
         attr_fn=lambda data: (
@@ -243,7 +246,8 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         translation_key=ATTR_PROBLEM_SEVERITY,
         value_fn=lambda data: (
             max(
-                (p.level for p in data.get("problems", [])), default=Severity.OK
+                (p.level for p in cast(list[BMSProblem], data.get("problems", []))),
+                default=Severity.OK,
             ).name.lower()
             if "problems" in data
             else None
@@ -256,7 +260,9 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         entity_type="problem_description",
         optional=True,
         translation_key=ATTR_PROBLEM_DESCRIPTION,
-        value_fn=lambda data: _problem_description(data.get("problems")),
+        value_fn=lambda data: _problem_description(
+            cast(list[BMSProblem] | None, data.get("problems"))
+        ),
     ),
     BmsEntityDescription(
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
