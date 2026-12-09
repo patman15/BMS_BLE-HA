@@ -98,7 +98,7 @@ This integration allows to monitor Bluetooth Low Energy (BLE) battery management
 - Super-B Epsilon BMS (show up as `Epsilon-`&#x2026;)
 - Super-B Epsilon v2 BMS (show up as `Epsilon`&#x2026;)
 - TDT BMS
-    - Wattcycle batteries, Wattcycle Super Mini batteries, Enerdrive B-TEC 
+    - Enerdrive B-TEC, GoKWh, Wattcycle batteries, Wattcycle Super Mini batteries
 - Topband BMS
     - Ective, Enerdrive B-TEC, KiloVault, LiFeBlue, Noovi, Startcraft, Wattstunde batteries
     - PowerXtreme batteries
