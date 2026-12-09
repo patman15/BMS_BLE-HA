@@ -5,7 +5,7 @@ import logging
 from typing import Any, Final, override
 from uuid import UUID
 
-from aiobmsble import BMSConfig, BMSInfo, BMSSample
+from aiobmsble import BMSConfig, BMSInfo, BMSProblem, BMSSample, PrbType, Severity
 from aiobmsble.basebms import BaseBMS
 from aiobmsble.plugin import MatcherPattern
 from aiobmsble.utils import load_bms_plugins
@@ -19,11 +19,29 @@ from home_assistant_bluetooth import SOURCE_LOCAL, BluetoothServiceInfoBleak
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.bms_ble.binary_sensor import BINARY_SENSOR_TYPES
 from custom_components.bms_ble.config_flow import ConfigFlow
 from custom_components.bms_ble.const import DOMAIN
+from custom_components.bms_ble.sensor import PACK_SENSOR_TYPES, SENSOR_TYPES
 from tests.bluetooth import generate_advertisement_data, generate_ble_device
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
+BINARY_SENSORS: Final[frozenset[str]] = frozenset(
+    sensor.key for sensor in BINARY_SENSOR_TYPES
+)
+DISABLED_BINARY_SENSORS: Final[frozenset[str]] = frozenset(
+    sensor.key
+    for sensor in BINARY_SENSOR_TYPES
+    if sensor.entity_registry_enabled_default is not False
+)
+DISABLED_SENSORS: Final[frozenset[str]] = frozenset(
+    {s.key for s in SENSOR_TYPES if not s.entity_registry_enabled_default}
+)
+OPT_SENSORS: Final[frozenset[str]] = frozenset(
+    {s.key for s in SENSOR_TYPES if s.optional}
+)
+PACK_SENSORS: Final[frozenset[str]] = frozenset({s.key for s in PACK_SENSOR_TYPES})
+SENSORS: Final[frozenset[str]] = frozenset({s.key for s in SENSOR_TYPES})
 
 
 def pytest_addoption(parser) -> None:
@@ -372,6 +390,7 @@ async def mock_update_full(self) -> BMSSample:
     """Include optional sensors for BMS update to mock initial coordinator update."""
     return await mock_update_min(self) | {
         "problem": False,
+        "problems": [BMSProblem(PrbType.OTHER, Severity.INFO, "mock_problem")],
         "balancer": 0x0,
         "battery_charging": True,
         "battery_health": 73,

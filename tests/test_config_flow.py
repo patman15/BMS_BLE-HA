@@ -14,13 +14,9 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.bms_ble.config_flow import ConfigFlow
 from custom_components.bms_ble.const import (
-    BINARY_SENSORS,
     CONF_ADVANCED_OPTIONS,
     CONF_KEEP_ALIVE,
     DOMAIN,
-    LINK_SENSORS,
-    OPT_SENSORS,
-    SENSORS,
 )
 from homeassistant.config_entries import (
     SOURCE_BLUETOOTH,
@@ -29,13 +25,18 @@ from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlowResult,
 )
-from homeassistant.const import CONF_ADDRESS, CONF_PASSWORD
+from homeassistant.const import ATTR_BATTERY_CHARGING, CONF_ADDRESS, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.helpers import entity_registry as er
 
 from .bluetooth import generate_ble_device, inject_bluetooth_service_info_bleak
 from .conftest import (
+    BINARY_SENSORS,
+    DISABLED_BINARY_SENSORS,
+    DISABLED_SENSORS,
+    OPT_SENSORS,
+    SENSORS,
     mock_config,
     mock_config_v1_0,
     mock_config_v2_0,
@@ -104,26 +105,27 @@ async def test_bluetooth_discovery(
 
 
 @pytest.mark.parametrize(
-    ("sensor_set", "sensor_count"),
+    (
+        "sensor_set",
+        "binary_sensor_keys",
+        "sensor_keys",
+        "overall_binary_sensor_keys",
+        "overall_sensor_keys",
+    ),
     [
         (
             "min",
-            (
-                min(BINARY_SENSORS, 1),
-                SENSORS
-                - LINK_SENSORS
-                - OPT_SENSORS
-                - 2,  # index sensors disabled by default
-                min(BINARY_SENSORS, 1) + (SENSORS - OPT_SENSORS) + LINK_SENSORS,
-            ),
+            frozenset({ATTR_BATTERY_CHARGING}),
+            SENSORS - OPT_SENSORS - DISABLED_SENSORS,
+            frozenset({ATTR_BATTERY_CHARGING}),
+            SENSORS - OPT_SENSORS,
         ),
         (
             "full",
-            (
-                max(BINARY_SENSORS - 4, 0),
-                SENSORS - 4,  # link and index sensors disabled by default
-                BINARY_SENSORS + SENSORS + LINK_SENSORS,
-            ),
+            DISABLED_BINARY_SENSORS,
+            SENSORS - DISABLED_SENSORS,
+            BINARY_SENSORS,
+            SENSORS,
         ),
     ],
     ids=["minimal", "full"],
@@ -134,7 +136,10 @@ async def test_device_setup(
     bt_discovery: BluetoothServiceInfoBleak,
     hass: HomeAssistant,
     sensor_set: str,
-    sensor_count: tuple[int, int, int],
+    binary_sensor_keys: frozenset[str],
+    sensor_keys: frozenset[str],
+    overall_binary_sensor_keys: frozenset[str],
+    overall_sensor_keys: frozenset[str],
 ) -> None:
     """Test discovery via bluetooth with a valid device."""
 
@@ -162,7 +167,7 @@ async def test_device_setup(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], user_input={"not": "empty"}
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert result.get("type") == FlowResultType.CREATE_ENTRY
     assert result.get("title") == "SmartBat-B12345"
 
@@ -171,11 +176,28 @@ async def test_device_setup(
     assert result_detail.unique_id == "cc:cc:cc:cc:cc:cc"
 
     entities: er.EntityRegistryItems = er.async_get(hass).entities
-    # check number of sensors minus the ones disabled by default
-    assert len(hass.states.async_all(["binary_sensor"])) == sensor_count[0]
-    assert len(hass.states.async_all(["sensor"])) == sensor_count[1]
-    # check overall entities (including disabled sensors)
-    assert len(entities) == sensor_count[2]
+    entry_entities = entities.get_entries_for_config_entry_id(result_detail.entry_id)
+    entity_id_prefix = f"{DOMAIN}-cc:cc:cc:cc:cc:cc-"
+
+    for domain, expected_keys in (
+        ("binary_sensor", binary_sensor_keys),
+        ("sensor", sensor_keys),
+    ):
+        state_entity_ids = {
+            state.entity_id for state in hass.states.async_all([domain])
+        }
+        assert {
+            entry.unique_id
+            for entry in entry_entities
+            if entry.domain == domain and entry.entity_id in state_entity_ids
+        } == {f"{entity_id_prefix}{key}" for key in expected_keys}
+
+    # Check all registry entries, including entities disabled by default.
+    assert {entry.unique_id for entry in entry_entities} == {
+        f"{entity_id_prefix}{key}"
+        for keys in (overall_binary_sensor_keys, overall_sensor_keys)
+        for key in keys
+    }
 
     # check correct unique_id format of all sensor entries
     for entry in entities.get_entries_for_config_entry_id(result_detail.entry_id):
@@ -371,10 +393,17 @@ async def test_user_setup(
     result_detail: ConfigEntry | None = result.get("result")
     assert result_detail is not None
     assert result_detail.unique_id == "cc:cc:cc:cc:cc:cc"
-    assert (
-        len(hass.states.async_all(["sensor", "binary_sensor"]))
-        == BINARY_SENSORS + SENSORS + LINK_SENSORS
+    state_entity_ids: frozenset[str] = frozenset({
+        state.entity_id for state in hass.states.async_all(["sensor", "binary_sensor"])
+    })
+    entry_entities: list[er.RegistryEntry] = er.async_get(hass).entities.get_entries_for_config_entry_id(
+        result_detail.entry_id
     )
+    assert {
+        entry.unique_id
+        for entry in entry_entities
+        if entry.entity_id in state_entity_ids
+    } == {f"{DOMAIN}-cc:cc:cc:cc:cc:cc-{key}" for key in BINARY_SENSORS | SENSORS}
 
 
 @pytest.mark.usefixtures("enable_bluetooth")
