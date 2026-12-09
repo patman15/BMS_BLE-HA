@@ -154,6 +154,7 @@
     "@patman15"
   ],
   "config_flow": true,
+  "connectivity":  ["bluetooth"],
   "dependencies": [
     "bluetooth_adapters"
   ],
