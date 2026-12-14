@@ -6,15 +6,13 @@ from typing import Any, Final, override
 from uuid import UUID
 
 from aiobmsble import BMSConfig, BMSInfo, BMSProblem, BMSSample, PrbType, Severity
-from aiobmsble.basebms import BaseBMS
-from aiobmsble.plugin import MatcherPattern
+from aiobmsble.bms.dummy_bms import BMS as DummyBMS
 from aiobmsble.utils import load_bms_plugins
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
 from bleak.backends.service import BleakGATTServiceCollection
 from bleak.exc import BleakError
-from bleak.uuids import normalize_uuid_str
 from home_assistant_bluetooth import SOURCE_LOCAL, BluetoothServiceInfoBleak
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -215,10 +213,8 @@ def mock_config_v2_0(bms: str, unique_id: str = "cc:cc:cc:cc:cc:cc") -> MockConf
     )
 
 
-class MockBMS(BaseBMS):
+class MockBMS(DummyBMS):
     """Mock Battery Management System."""
-
-    INFO: BMSInfo = {"manufacturer": "Mock Manufacturer", "model": "MockBMS"}
 
     def __init__(
         self, exc: Exception | None = None, ret_value: BMSSample | None = None
@@ -241,41 +237,9 @@ class MockBMS(BaseBMS):
             }
         )  # set fixed values for dummy battery
 
-    @staticmethod
-    @override
-    def matcher_dict_list() -> list[MatcherPattern]:
-        """Provide BluetoothMatcher definition."""
-        return [{"local_name": "mock", "connectable": True}]
-
-    @staticmethod
-    @override
-    def uuid_services() -> tuple[str, ...]:
-        """Return list of services required by BMS."""
-        return (normalize_uuid_str("cafe"),)
-
-    @staticmethod
-    @override
-    def uuid_rx() -> str:
-        """Return characteristic that provides notification/read property."""
-        return "feed"
-
-    @staticmethod
-    @override
-    def uuid_tx() -> str:
-        """Return characteristic that provides write property."""
-        return "cafe"
-
-    @override
-    def _notification_handler(
-        self, sender: BleakGATTCharacteristic, data: bytearray
-    ) -> None:
-        """Retrieve BMS data update."""
-
     @override
     async def _update(self) -> BMSSample:
         """Update battery status information."""
-        await self._connect()
-
         if self._exception:
             raise self._exception
 
