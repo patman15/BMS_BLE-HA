@@ -71,6 +71,9 @@
       "manufacturer_id": 771
     },
     {
+      "manufacturer_id": 784
+    },
+    {
       "manufacturer_id": 1026
     },
     {
@@ -146,6 +149,7 @@
   "categories": ["energy.solar_batteries", "energy.meters_monitoring"],
   "codeowners": ["@patman15"],
   "config_flow": true,
+  "connectivity": ["bluetooth"],
   "dependencies": ["bluetooth_adapters"],
   "documentation": "https://github.com/patman15/BMS_BLE-HA",
   "integration_type": "device",
