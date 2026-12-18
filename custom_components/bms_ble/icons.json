@@ -4,10 +4,10 @@
       "balancer": {
         "default": "mdi:transfer"
       },
-      "chrg_mosfet": {
+      "charge_mosfet": {
         "default": "mdi:battery-plus"
       },
-      "dischrg_mosfet": {
+      "discharge_mosfet": {
         "default": "mdi:battery-minus"
       },
       "heater": {

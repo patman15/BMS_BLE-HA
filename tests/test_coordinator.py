@@ -32,7 +32,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .bluetooth import inject_bluetooth_service_info_bleak
-from .conftest import MockBMS, mock_config
+from .conftest import MockBMS, mock_bms, mock_config
 
 
 @pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
@@ -58,7 +58,7 @@ async def test_update(
         )
 
     coordinator = BTBmsCoordinator(
-        hass, bt_discovery.device, MockBMS(), mock_config(bms="update")
+        hass, bt_discovery.device, mock_bms(), mock_config(bms="update")
     )
 
     inject_bluetooth_service_info_bleak(hass, bt_discovery)
@@ -99,7 +99,7 @@ async def test_nodata(
     """Test if coordinator raises exception in case no data, e.g. invalid CRC, is returned."""
 
     coordinator = BTBmsCoordinator(
-        hass, bt_discovery.device, MockBMS(ret_value={}), mock_config(bms="nodata")
+        hass, bt_discovery.device, mock_bms(ret_value={}), mock_config(bms="nodata")
     )
 
     inject_bluetooth_service_info_bleak(hass, bt_discovery)
@@ -139,7 +139,7 @@ async def test_update_exception(
     coordinator = BTBmsCoordinator(
         hass,
         bt_discovery.device,
-        MockBMS(mock_coordinator_exception),
+        mock_bms(mock_coordinator_exception),
         mock_config(bms="update_exception"),
     )
 
@@ -157,8 +157,8 @@ async def test_stale_recovery(
 ) -> None:
     """Test if coordinator triggers reconnect after 10 consecutive update fails and LQ < 10%."""
     flags: dict[str, bool] = {"disconnect_called": False}
-    bms_data: Final[MockBMS] = MockBMS()
-    bms_nodata: Final[MockBMS] = MockBMS(ret_value={})
+    bms_data: Final[MockBMS] = mock_bms()
+    bms_nodata: Final[MockBMS] = mock_bms(ret_value={})
     bms_disconnect: Final[Callable[..., Awaitable[None]]] = MockBMS.disconnect
 
     async def _mock_disconnect(self, *, reset: bool = False) -> bool:

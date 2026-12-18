@@ -23,10 +23,10 @@
       "balancer": {
         "name": "Балансувальник"
       },
-      "chrg_mosfet": {
+      "charge_mosfet": {
         "name": "MOSFET заряду"
       },
-      "dischrg_mosfet": {
+      "discharge_mosfet": {
         "name": "MOSFET розряду"
       },
       "heater": {

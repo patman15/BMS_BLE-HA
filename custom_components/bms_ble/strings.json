@@ -31,10 +31,10 @@
       "balancer": {
         "name": "Balancer"
       },
-      "chrg_mosfet": {
+      "charge_mosfet": {
         "name": "Charge MOSFET"
       },
-      "dischrg_mosfet": {
+      "discharge_mosfet": {
         "name": "Discharge MOSFET"
       },
       "heater": {
