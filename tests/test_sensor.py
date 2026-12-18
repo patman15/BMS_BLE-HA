@@ -71,7 +71,7 @@ async def test_update(
             current=1.5,
             delta_cell_voltage=0.123,
             design_capacity=200,
-            temperature=[TS(43.86)],
+            temperatures=[TS(43.86)],
             problem=True,
             problems=[BMSProblem(PrbType.OTHER, Severity.WARN, "mock_problem")],
             problem_code=0x73,
@@ -84,7 +84,7 @@ async def test_update(
                     current=-3.14,
                     cycles=0,
                     voltage=12.34,
-                    temperature=[TS(73), TS(31.4)],
+                    temperatures=[TS(73), TS(31.4)],
                     cell_voltages=[4.1, 4],
                 ),
                 PackSample(
@@ -93,7 +93,7 @@ async def test_update(
                     current=2.71,
                     cycles=1,
                     voltage=24.56,
-                    temperature=[TS(27.18)],
+                    temperatures=[TS(27.18)],
                     cell_voltages=[4.123],
                 ),
             ],
@@ -382,7 +382,7 @@ async def test_pack_data_incomplete(
             battery_level=42,
             voltage=17.0,
             current=1.5,
-            temperature=[TS(43.86)],
+            temperatures=[TS(43.86)],
             cell_voltages=[3.1, 3, 3.123],
         )
         if update_with_packs:
@@ -394,7 +394,7 @@ async def test_pack_data_incomplete(
                         current=-3.14,
                         cycles=0,
                         voltage=12.34,
-                        temperature=[TS(73), TS(31.4)],
+                        temperatures=[TS(73), TS(31.4)],
                         cell_voltages=[4.1, 4],
                     )
                 ],

@@ -36,9 +36,10 @@ async def test_update(
             "voltage": 17.0,
             "current": 0,
             "problem": True,
-            "balancer": 0x31,
-            "chrg_mosfet": False,
-            "dischrg_mosfet": True,
+            "balancer": True,
+            "balancing_cells": 0x31,
+            "charge_mosfet": False,
+            "discharge_mosfet": True,
             "heater": True,
             "problem_code": 0x73,
             "battery_mode": BMSMode.ABSORPTION,
@@ -79,7 +80,7 @@ async def test_update(
         ("charge_mosfet", "", STATE_OFF, None),
         ("discharge_mosfet", "", STATE_ON, None),
         ("heater", "", STATE_ON, None),
-        ("balancer", "cells", STATE_ON, "10001100"),
+        ("balancer", "balancing_cells", STATE_ON, "10001100"),
     ):
         state = hass.states.get(f"{SEN_PREFIX}_{sensor}")
         assert state is not None, f"no state for sensor {sensor}"

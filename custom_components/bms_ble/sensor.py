@@ -112,7 +112,7 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         suggested_display_precision=1,
         value_fn=lambda data: (
             fmean(s.value for s in ([t for t in temps if t.kind == TSKind.CELL] or temps))
-            if (temps := data.get("temperature"))
+            if (temps := data.get("temperatures"))
             else None
         ),
     ),
@@ -334,9 +334,9 @@ def _gen_temperature_sensors(
     if (
         not (
             temp_sensors := (
-                bms.data.get("temperature")
+                bms.data.get("temperatures")
                 if pack_idx == -1
-                else bms.data.get("packs", [])[pack_idx - 1].get("temperature")
+                else bms.data.get("packs", [])[pack_idx - 1].get("temperatures")
             )
         )
         or len(temp_sensors) < 2
@@ -348,7 +348,7 @@ def _gen_temperature_sensors(
         sensor = temp_sensors[idx - 1]
 
         def value_fn(data: BMSSample | PackSample, temp_idx: int = idx - 1) -> float:
-            return float(data.get("temperature", [])[temp_idx].value)
+            return float(data.get("temperatures", [])[temp_idx].value)
 
         sensor_descr = replace(
             descr,
