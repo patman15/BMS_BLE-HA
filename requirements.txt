@@ -1,4 +1,4 @@
-homeassistant==2026.11.0
+homeassistant==2026.12.2
 aiobmsble@git+https://github.com/patman15/aiobmsble.git@issue-894-new-bms-support-genixgre
 ruff~=0.15.0
 pylint~=4.0.6
