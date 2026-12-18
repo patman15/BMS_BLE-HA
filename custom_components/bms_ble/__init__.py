@@ -54,7 +54,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BTBmsConfigEntry) -> Non
         ble_device,
         plugin.BMS(
             ble_device,
-            BMSConfig(
+            config=BMSConfig(
                 keep_alive=advanced_options.get(CONF_KEEP_ALIVE, True),
                 secret=entry.options.get(CONF_PASSWORD, ""),
             ),
