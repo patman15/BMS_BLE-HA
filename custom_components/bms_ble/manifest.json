@@ -72,7 +72,7 @@
     },
     {
       "manufacturer_id": 784
-    },    
+    },
     {
       "manufacturer_id": 1026
     },
@@ -154,9 +154,8 @@
     "@patman15"
   ],
   "config_flow": true,
-  "dependencies": [
-    "bluetooth_adapters"
-  ],
+  "connectivity": ["bluetooth"],
+  "dependencies": ["bluetooth_adapters"],
   "documentation": "https://github.com/patman15/BMS_BLE-HA",
   "integration_type": "device",
   "iot_class": "local_polling",
@@ -167,7 +166,7 @@
   ],
   "quality_scale": "silver",
   "requirements": [
-    "aiobmsble @ git+https://github.com/patman15/aiobmsble.git@issue-885-ective-lc-320s-lt-corete"
+    "aiobmsble@git+https://github.com/patman15/aiobmsble.git@issue-885-ective-lc-320s-lt-corete"
   ],
-  "version": "3.0.0-beta.5"
+  "version": "3.0.0-beta.6"
 }

@@ -19,9 +19,9 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import BTBmsConfigEntry
 from .const import (
     ATTR_BALANCER,
+    ATTR_BALANCING_CELLS,
     ATTR_BATTERY_MODE,
     ATTR_CELL_COUNT,
-    ATTR_CELLS,
     ATTR_CHRG_MOSFET,
     ATTR_DISCHRG_MOSFET,
     ATTR_HEATER,
@@ -57,11 +57,11 @@ BINARY_SENSOR_TYPES: list[BmsBinaryEntityDescription] = [
     BmsBinaryEntityDescription(
         attr_fn=lambda data: (
             {
-                ATTR_CELLS: f"{data.get(ATTR_BALANCER, 0):0{data.get(ATTR_CELL_COUNT, 8)}b}"[
+                ATTR_BALANCING_CELLS: f"{data.get(ATTR_BALANCING_CELLS, 0):0{data.get(ATTR_CELL_COUNT, 8)}b}"[
                     ::-1
                 ]
             }
-            if isinstance(data.get(ATTR_BALANCER), int)
+            if data.get(ATTR_BALANCING_CELLS)
             else {}
         ),
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -122,7 +122,7 @@ async def async_setup_entry(
 class BMSBinarySensor(CoordinatorEntity[BTBmsCoordinator], BinarySensorEntity):
     """The generic BMS binary sensor implementation."""
 
-    _unrecorded_attributes: frozenset[str] = frozenset({ATTR_CELLS})
+    _unrecorded_attributes: frozenset[str] = frozenset({ATTR_BALANCING_CELLS})
     entity_description: BmsBinaryEntityDescription
 
     def __init__(
