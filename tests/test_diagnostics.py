@@ -17,7 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.discovery_flow import DiscoveryKey
 from tests.bluetooth import inject_bluetooth_service_info_bleak
-from tests.conftest import MockBleakClient, MockBMS, mock_config
+from tests.conftest import MockBleakClient, MockBMS, mock_bms, mock_config
 
 BT_ADAPTER: Final[dict[str, Any]] = {
     "connections": {(BT_DOMAIN, "local")},
@@ -57,7 +57,7 @@ async def test_diagnostics(
     )
     config_entry: ConfigEntry[BTBmsCoordinator] = ce
     ce.runtime_data = BTBmsCoordinator(
-        hass, bt_discovery.device, MockBMS(), config_entry
+        hass, bt_discovery.device, mock_bms(), config_entry
     )
     ce.add_to_hass(hass)
 

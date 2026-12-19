@@ -23,10 +23,10 @@
       "balancer": {
         "name": "Vyrovnávač"
       },
-      "chrg_mosfet": {
+      "charge_mosfet": {
         "name": "MOSFET nabíjení"
       },
-      "dischrg_mosfet": {
+      "discharge_mosfet": {
         "name": "MOSFET vybíjení"
       },
       "heater": {

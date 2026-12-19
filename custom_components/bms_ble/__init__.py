@@ -54,7 +54,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BTBmsConfigEntry) -> Non
         ble_device,
         plugin.BMS(
             ble_device,
-            BMSConfig(
+            config=BMSConfig(
                 keep_alive=advanced_options.get(CONF_KEEP_ALIVE, True),
                 secret=entry.options.get(CONF_PASSWORD, ""),
             ),
@@ -123,7 +123,7 @@ async def async_migrate_entry(
         entry_version = EntryVersion(1, 0)
 
     if entry_version.major < 2:
-        new_data["type"] = f"aiobmsble.bms.{new_data["type"].rsplit('.', 1)[-1]}"
+        new_data["type"] = f"aiobmsble.bms.{new_data['type'].rsplit('.', 1)[-1]}"
         entry_version = EntryVersion(2, 0)
 
     if config_entry.version < 3:

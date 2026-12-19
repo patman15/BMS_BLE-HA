@@ -23,10 +23,10 @@
       "balancer": {
         "name": "Tasapainottaja"
       },
-      "chrg_mosfet": {
+      "charge_mosfet": {
         "name": "Lataus-MOSFET"
       },
-      "dischrg_mosfet": {
+      "discharge_mosfet": {
         "name": "Purku-MOSFET"
       },
       "heater": {
