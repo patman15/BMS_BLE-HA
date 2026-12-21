@@ -190,6 +190,9 @@ This integration follows standard integration removal. No extra steps are requir
 <details><summary>Elektronicx, Lithtech batteries</summary>
 Bluetooth is turned off, when there is no current. Thus, device will get unavailable / cannot be added.
 </details>
+<details><summary>Fogstar Drift batteries</summary>
+The batteries require a PIN. Mostly it is <tt>000000</tt> not following the label on the battery itself.
+</details>
 <details><summary>Batteries with JBD BMS</summary>
 JBD BMS detection unfortunately needs to rely mainly on name patterns. If you renamed your battery it most likely will not be detected. I do appreciate issues being raised for new vendor naming schemes to ease the life of other users. To help, please follow the instructions in the last list item for <a href="#if-your-device-is-not-recognized">non-detected devices</a>.
 
@@ -204,10 +207,10 @@ The device requires a password / token that you can retrieve with these <a href=
 Although the box advertises via Bluetooth an <a href="https://github.com/patman15/BMS_BLE-HA/issues/633#issuecomment-6382939524">investigation</a> found no way to extract BMS data from that connection. Thus the box cannot be supported.
 </details>
 <details><summary>JK BMS firmware 19.30+</summary>
-Newer firmware of JK BMS seems to have a bug that causes [incompatibility with the Linux Bluetooth stack BlueZ](https://github.com/patman15/BMS_BLE-HA/issues/766#issuecomment-5337915104). 
+Newer firmware of JK BMS seems to have a bug that causes <a href="https://github.com/patman15/BMS_BLE-HA/issues/766#issuecomment-5337915104">incompatibility with the Linux Bluetooth stack BlueZ</a>. 
 </details>
 <details><summary>Liontron, MOBILEKTRO batteries</summary>
-These batteries need a shorter interval between queries. Be a bit patient to get them added and set a <a href="https://github.com/patman15/BMS_BLE-HA#can-i-set-a-custom-polling-interval">custom interval</a> of about 9s to keep a stable connection, for MOBILEKTRO about 7s are required.
+These batteries need a shorter interval between queries. Be a bit patient to get them added and set a <a href="https://github.com/patman15/BMS_BLE-HA#can-i-set-a-custom-polling-interval">custom interval</a> of about <tt>9s</tt> to keep a stable connection, for MOBILEKTRO about <tt>7s</tt> are required.
 </details>
 <details><summary>Litime batteries</summary>
 Versions of these batteries support a "Bluetooth encryption" feature. When enabled you cannot connect using this integration. Remove the 6-digit Bluetooth password to get them working.
