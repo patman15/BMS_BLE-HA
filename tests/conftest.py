@@ -6,15 +6,13 @@ from typing import Any, Final, override
 from uuid import UUID
 
 from aiobmsble import BMSConfig, BMSInfo, BMSProblem, BMSSample, PrbType, Severity
-from aiobmsble.basebms import BaseBMS
-from aiobmsble.plugin import MatcherPattern
-from aiobmsble.utils import load_bms_plugins
+from aiobmsble.bms.dummy_bms import BMS as DummyBMS
+from aiobmsble.utils import available_bms
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
 from bleak.backends.service import BleakGATTServiceCollection
 from bleak.exc import BleakError
-from bleak.uuids import normalize_uuid_str
 from home_assistant_bluetooth import SOURCE_LOCAL, BluetoothServiceInfoBleak
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -69,10 +67,8 @@ def bool_fixture(request: pytest.FixtureRequest) -> bool:
 
 @pytest.fixture(
     params=[
-        bms.__name__.rsplit(".", 1)[-1]
-        for bms in sorted(
-            load_bms_plugins(), key=lambda plugin: getattr(plugin, "__name__", "")
-        )
+        bms.__module__.rsplit(".", 1)[-1]
+        for bms in sorted(available_bms(), key=lambda bms: bms.__module__)
     ]
 )
 def bms_fixture(request: pytest.FixtureRequest) -> str:
@@ -215,71 +211,34 @@ def mock_config_v2_0(bms: str, unique_id: str = "cc:cc:cc:cc:cc:cc") -> MockConf
     )
 
 
-class MockBMS(BaseBMS):
+class MockBMS(DummyBMS):
     """Mock Battery Management System."""
 
-    INFO: BMSInfo = {"manufacturer": "Mock Manufacturer", "model": "MockBMS"}
-
-    def __init__(
-        self, exc: Exception | None = None, ret_value: BMSSample | None = None
-    ) -> None:
-        """Initialize BMS."""
-        super().__init__(
-            generate_ble_device(address="", details={"path": None}),
-            BMSConfig(keep_alive=True),
-        )
-        LOGGER.debug("%s init(), Test except: %s", MockBMS.bms_descr(), str(exc))
-        self._exception: Exception | None = exc
-        self._ret_value: BMSSample = (
-            ret_value
-            if ret_value is not None
-            else {
-                "voltage": 13,
-                "current": 1.7,
-                "cycle_charge": 19,
-                "cycles": 23,
-            }
-        )  # set fixed values for dummy battery
-
-    @staticmethod
-    @override
-    def matcher_dict_list() -> list[MatcherPattern]:
-        """Provide BluetoothMatcher definition."""
-        return [{"local_name": "mock", "connectable": True}]
-
-    @staticmethod
-    @override
-    def uuid_services() -> tuple[str, ...]:
-        """Return list of services required by BMS."""
-        return (normalize_uuid_str("cafe"),)
-
-    @staticmethod
-    @override
-    def uuid_rx() -> str:
-        """Return characteristic that provides notification/read property."""
-        return "feed"
-
-    @staticmethod
-    @override
-    def uuid_tx() -> str:
-        """Return characteristic that provides write property."""
-        return "cafe"
-
-    @override
-    def _notification_handler(
-        self, sender: BleakGATTCharacteristic, data: bytearray
-    ) -> None:
-        """Retrieve BMS data update."""
+    _exception: Exception | None = None
+    _ret_value: BMSSample = BMSSample(voltage=13, current=1.7, cycle_charge=19, cycles=23)
 
     @override
     async def _update(self) -> BMSSample:
         """Update battery status information."""
-        await self._connect()
-
         if self._exception:
             raise self._exception
 
         return self._ret_value
+
+
+def mock_bms(
+    exc: Exception | None = None, ret_value: BMSSample | None = None
+) -> MockBMS:
+    """Return a MockBMS that raises `exc` or returns `ret_value` on update."""
+    bms = MockBMS(
+        generate_ble_device(address="", details={"path": None}),
+        config=BMSConfig(keep_alive=True),
+    )
+    LOGGER.debug("%s init(), Test except: %s", MockBMS.bms_descr(), str(exc))
+    bms._exception = exc
+    if ret_value is not None:
+        bms._ret_value = ret_value  # set fixed values for dummy battery
+    return bms
 
 
 class MockBleakClient(BleakClient):
@@ -383,22 +342,22 @@ class MockBleakClient(BleakClient):
 
 async def mock_update_min(_self) -> BMSSample:
     """Minimal version of a BMS update to mock initial coordinator update."""
-    return {"voltage": 12.3, "battery_charging": False}
+    return BMSSample(voltage=12.3, battery_charging=False)
 
 
 async def mock_update_full(self) -> BMSSample:
     """Include optional sensors for BMS update to mock initial coordinator update."""
-    return await mock_update_min(self) | {
-        "problem": False,
-        "problems": [BMSProblem(PrbType.OTHER, Severity.INFO, "mock_problem")],
-        "balancer": 0x0,
-        "battery_charging": True,
-        "battery_health": 73,
-        "chrg_mosfet": False,
-        "design_capacity": 173,
-        "dischrg_mosfet": False,
-        "heater": False,
-    }
+    return await mock_update_min(self) | BMSSample(
+        problem=False,
+        problems=[BMSProblem(PrbType.OTHER, Severity.INFO, "mock_problem")],
+        balancer=False,
+        battery_charging=True,
+        battery_health=73,
+        charge_mosfet=False,
+        design_capacity=173,
+        discharge_mosfet=False,
+        heater=False,
+    )
 
 
 async def mock_exception(_self) -> BMSSample:

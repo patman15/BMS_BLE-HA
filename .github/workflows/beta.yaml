@@ -1,0 +1,71 @@
+name: "Test against Home Assistant beta"
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    # Runs every Friday at 06:00 UTC (early morning for the maintainer)
+    - cron: "0 6 24-31 * *"
+  workflow_dispatch:
+
+jobs:
+  test-beta:
+    name: "Integration tests against latest HA beta"
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: "Checkout the repository"
+        uses: "actions/checkout@v6"
+
+      - name: "Set up Python"
+        uses: actions/setup-python@main
+        with:
+          python-version: "3.14"
+          cache: "pip"
+
+      - name: "Resolve latest Home Assistant beta"
+        id: beta
+        run: |
+          python3 <<'EOF'
+          import json, os, re, urllib.request
+
+          with urllib.request.urlopen("https://pypi.org/pypi/homeassistant/json") as resp:
+              data = json.load(resp)
+
+          def beta_key(version):
+              m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)b(\d+)", version)
+              if not m:
+                  return None
+              return (int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)))
+
+          betas = {v: beta_key(v) for v in data.get("releases", {})}
+          betas = {v: k for v, k in betas.items() if k is not None}
+          if not betas:
+              raise SystemExit("No beta release of homeassistant found on PyPI")
+
+          version = max(betas, key=lambda v: betas[v])
+          print(f"Latest homeassistant beta: {version}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"version={version}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"### Latest Home Assistant beta\n\n`{version}`\n")
+          EOF
+
+      - name: "Pin beta versions in requirements"
+        env:
+          BETA: "${{ steps.beta.outputs.version }}"
+        run: |
+          sed -i "s/^homeassistant==.*/homeassistant==$BETA/" requirements.txt
+          sed -i "s/^pytest-homeassistant\[bluetooth\]==.*/pytest-homeassistant[bluetooth]==$BETA/" requirements_test.txt
+          grep -E "homeassistant|pytest-homeassistant" requirements.txt requirements_test.txt
+
+      - name: "Install dependencies"
+        run: pip install -r requirements_test.txt
+
+      - name: "Show resolved versions"
+        run: |
+          pip show homeassistant | sed -n '1,3p'
+          pip show pytest-homeassistant | sed -n '1,3p'
+
+      - name: "Run tests"
+        run: pytest

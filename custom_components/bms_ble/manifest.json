@@ -168,5 +168,5 @@
   "requirements": [
     "aiobmsble@git+https://github.com/patman15/aiobmsble.git@issue-879-lulis-battery-bms-lk86xx"
   ],
-  "version": "3.0.0-beta.5"
+  "version": "3.0.0-beta.7"
 }

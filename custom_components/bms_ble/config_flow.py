@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Final, override
 
 from aiobmsble.basebms import BaseBMS
-from aiobmsble.utils import get_bms, identify
+from aiobmsble.utils import get_bms_cls, identify
 import probatio
 
 from homeassistant import config_entries
@@ -77,7 +77,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             format_mac(discovery_info.address),
             bms_class.bms_descr(),
         )
-        return str(bms_class.module())
+        return str(bms_class.__module__)
 
     @override
     async def async_step_bluetooth(
@@ -209,7 +209,7 @@ class OptionsFlowHandler(OptionsFlowWithReload):
         if user_input is not None:
             return self.async_create_entry(data=user_input)
 
-        bms_class: type[BaseBMS] | None = await get_bms(
+        bms_class: type[BaseBMS] | None = await get_bms_cls(
             self._bms_type.rsplit(".", 1)[-1]
         )
         if not bms_class:
