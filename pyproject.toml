@@ -25,6 +25,15 @@ testpaths = [
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# Ignore all deprecation warnings, except those coming from the integration and
+# the libraries it directly relies on (aiobmsble, bleak).
+# Entries later in the list take precedence.
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "error::DeprecationWarning:(custom_components.bms_ble|bms_ble)",
+    "error::DeprecationWarning:aiobmsble",
+    "error::DeprecationWarning:bleak",
+]
 
 # ruff settings from HA 2026.6.0
 [tool.ruff]
