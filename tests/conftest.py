@@ -72,6 +72,7 @@ def fail_on_custom_integration_deprecations() -> Generator[None]:
             super().__init__()
             self.records: list[logging.LogRecord] = []
 
+        @override
         def emit(self, record: logging.LogRecord) -> None:
             """Append the record."""
             self.records.append(record)
