@@ -113,17 +113,15 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
     @override
     async def _async_setup(self) -> None:
         bms_info: Final = await self._device.device_info()
-        self.device_info.update(
-            DeviceInfo(
-                name=bms_info.get("name") or self.name,
-                manufacturer=bms_info.get("manufacturer"),
-                model=bms_info.get("model"),
-                sw_version=bms_info.get("sw_version") or bms_info.get("fw_version"),
-                hw_version=bms_info.get("hw_version"),
-                model_id=bms_info.get("model_id"),
-                serial_number=bms_info.get("serial_number"),
-            )
+        self.device_info.name = bms_info.get("name") or self.name
+        self.device_info.manufacturer = bms_info.get("manufacturer")
+        self.device_info.model = bms_info.get("model")
+        self.device_info.sw_version = bms_info.get("sw_version") or bms_info.get(
+            "fw_version"
         )
+        self.device_info.hw_version = bms_info.get("hw_version")
+        self.device_info.model_id = bms_info.get("model_id")
+        self.device_info.serial_number = bms_info.get("serial_number")
 
     @override
     async def _async_update_data(self) -> BMSSample:
