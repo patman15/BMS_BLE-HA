@@ -488,10 +488,10 @@ class PackSensor(BMSSensor):
         self._attr_unique_id = f"{DOMAIN}-{unique_id}-pack-{pack_index}-{descr.key}"
         self._pack_index = pack_index
         self._config_entry_id = config_entry_id
+        # identifiers are always set by the coordinator constructor
+        identifiers = cast(set[tuple[str, str]], bms.device_info.identifiers)
         self._parent_identifier = next(
-            identifier
-            for domain, identifier in bms.device_info.get("identifiers", set())
-            if domain == DOMAIN
+            identifier for domain, identifier in identifiers if domain == DOMAIN
         )
 
     def _pack_data(self) -> PackSample | None:
