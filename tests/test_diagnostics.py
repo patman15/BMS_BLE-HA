@@ -104,9 +104,9 @@ async def test_diagnostics(
             "version": 3,
         },
         "adapter_data": (
-            "mock adapter, adapter mnf (adapter model/2): 14, 3"
+            ["mock adapter, adapter mnf (adapter model/2): 14, 3"]
             if bool_fixture
-            else "unavailable"
+            else ["unavailable"]
         ),
         "advertisement_data": bt_discovery.as_dict() | {"source": REDACTED},
         "bms_link_quality": 50,
@@ -161,3 +161,70 @@ async def test_diagnostics(
         expected_diag_data.pop("advertisement_data")
     )
     assert diag_data == expected_diag_data
+
+
+@pytest.mark.usefixtures("enable_bluetooth")
+async def test_diagnostics_returns_all_adapter_matches(
+    monkeypatch: pytest.MonkeyPatch,
+    bt_discovery: BluetoothServiceInfoBleak,
+    hass: HomeAssistant,
+) -> None:
+    """Return every matching Bluetooth adapter from async_get_devices."""
+
+    ce: MockConfigEntry = mock_config(
+        bms=BMS_DEV["name"], unique_id=next(iter(BMS_DEV["identifiers"]))[1]
+    )
+    config_entry: ConfigEntry[BTBmsCoordinator] = ce
+    ce.runtime_data = BTBmsCoordinator(
+        hass, bt_discovery.device, mock_bms(), config_entry
+    )
+    ce.add_to_hass(hass)
+
+    device_registry: dr.DeviceRegistry = dr.async_get(hass)
+
+    adapter_info_1: Final[dict[str, Any]] = {
+        **BT_ADAPTER,
+        "manufacturer": "adapter mnf 1",
+        "name": "mock adapter 1",
+    }
+    adapter_info_2: Final[dict[str, Any]] = {
+        **BT_ADAPTER,
+        "manufacturer": "adapter mnf 2",
+        "name": "mock adapter 2",
+        "model": "adapter model 2",
+        "model_id": "3",
+    }
+    ad1: MockConfigEntry = MockConfigEntry(  # create first Bluetooth adapter
+        domain=BT_DOMAIN,
+        version=1,
+        minor_version=0,
+        unique_id="mockhci_01",
+        title="mockBT adapter 1",
+    )
+    ad1.add_to_hass(hass)
+    device_registry.async_get_or_create(config_entry_id=ad1.entry_id, **adapter_info_1)
+    ad2: MockConfigEntry = MockConfigEntry(  # create second Bluetooth adapter
+        domain=BT_DOMAIN,
+        version=1,
+        minor_version=0,
+        unique_id="mockhci_02",
+        title="mockBT adapter 2",
+    )
+    ad2.add_to_hass(hass)
+    device_registry.async_get_or_create(config_entry_id=ad2.entry_id, **adapter_info_2)
+
+    monkeypatch.setattr("aiobmsble.basebms.BleakClient", MockBleakClient)
+
+    inject_bluetooth_service_info_bleak(hass, bt_discovery)
+    await ce.runtime_data._async_setup()
+    await ce.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    diag_data: dict[str, Any] = await async_get_config_entry_diagnostics(
+        hass, config_entry
+    )
+
+    assert diag_data["adapter_data"] == [
+        "mock adapter 1, adapter mnf 1 (adapter model/2): 14, 3",
+        "mock adapter 2, adapter mnf 2 (adapter model 2/3): 14, 3",
+    ]

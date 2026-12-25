@@ -6,6 +6,6 @@ kegtron_ble # due to BLE identification conflict
 keyring
 Pyswitchbot # due to BLE identification conflict
 pytest
-pytest-homeassistant[bluetooth]==2026.11.0
+pytest-homeassistant[bluetooth]==2026.12.2
 wheel
 pytest-cov
