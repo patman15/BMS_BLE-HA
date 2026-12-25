@@ -1,6 +1,6 @@
 """Common fixtures for the BLE Battery Management System integration tests."""
 
-from collections.abc import Awaitable, Buffer, Callable, Iterable
+from collections.abc import Awaitable, Buffer, Callable, Generator, Iterable
 import logging
 from typing import Any, Final, override
 from uuid import UUID
@@ -50,6 +50,50 @@ def pytest_addoption(parser) -> None:
         type=int,
         default=1000,
         help="Set the maximum number of examples for Hypothesis tests.",
+    )
+
+
+@pytest.fixture(autouse=True)
+def fail_on_custom_integration_deprecations() -> Generator[None]:
+    """Fail the test if the integration triggers a deprecation report.
+
+    Home Assistant reports deprecated or unsupported usage by custom
+    integrations via the frame helper (``homeassistant.helpers.frame``) as a
+    WARNING log record instead of raising - custom integrations are
+    intentionally LOG-only, so pytest's ``filterwarnings`` never sees it.
+    Fail the test on any such report for this integration to make the beta
+    workflow red instead of the warning being noticed only in production logs.
+    """
+
+    class DeprecationCaptureHandler(logging.Handler):
+        """Capture every record emitted by the frame helper logger."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.records: list[logging.LogRecord] = []
+
+        @override
+        def emit(self, record: logging.LogRecord) -> None:
+            """Append the record."""
+            self.records.append(record)
+
+    handler = DeprecationCaptureHandler()
+    frame_logger = logging.getLogger("homeassistant.helpers.frame")
+    frame_logger.addHandler(handler)
+    try:
+        yield
+    finally:
+        frame_logger.removeHandler(handler)
+
+    deprecations = [
+        record.getMessage()
+        for record in handler.records
+        if "custom integration" in record.getMessage() and DOMAIN in record.getMessage()
+    ]
+    assert not deprecations, (
+        f"'{DOMAIN}' triggered a deprecated or unsupported Home Assistant "
+        f"code path (logged via homeassistant.helpers.frame):\n"
+        + "\n".join(deprecations)
     )
 
 
