@@ -7,7 +7,7 @@ from random import choice
 from statistics import fmean
 from typing import Any, Final, Literal, cast, override
 
-from aiobmsble import BMSProblem, BMSSample, PackSample, Severity, TSKind
+from aiobmsble import BMSProblem, BMSSample, Limit, PackSample, Severity, TSKind
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -31,7 +31,7 @@ from homeassistant.const import (
     UnitOfTemperature,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import ChildDeviceInfo, format_mac
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -301,6 +301,62 @@ PACK_SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
 ]
 
 
+def _limit_description(
+    limit: Limit,
+    device_class: SensorDeviceClass,
+    unit: str,
+    precision: int,
+) -> SensorEntityDescription:
+    return SensorEntityDescription(
+        device_class=device_class,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        key=f"limit_{limit.value}",
+        native_unit_of_measurement=unit,
+        suggested_display_precision=precision,
+        translation_key=f"limit_{limit.value}",
+    )
+
+
+LIMIT_SENSOR_TYPES: Final[dict[Limit, SensorEntityDescription]] = {
+    limit: _limit_description(limit, device_class, unit, precision)
+    for limits, device_class, unit, precision in (
+        (
+            (Limit.CELL_OVP, Limit.CELL_UVP),
+            SensorDeviceClass.VOLTAGE,
+            UnitOfElectricPotential.VOLT,
+            3,
+        ),
+        (
+            (Limit.PACK_OVP, Limit.PACK_UVP),
+            SensorDeviceClass.VOLTAGE,
+            UnitOfElectricPotential.VOLT,
+            1,
+        ),
+        (
+            (Limit.CHARGE_OCP, Limit.DISCHARGE_OCP),
+            SensorDeviceClass.CURRENT,
+            UnitOfElectricCurrent.AMPERE,
+            1,
+        ),
+        (
+            (
+                Limit.CHARGE_OTP,
+                Limit.CHARGE_UTP,
+                Limit.DISCHARGE_OTP,
+                Limit.DISCHARGE_UTP,
+                Limit.FET_OTP,
+                Limit.FET_UTP,
+            ),
+            SensorDeviceClass.TEMPERATURE,
+            UnitOfTemperature.CELSIUS,
+            1,
+        ),
+    )
+    for limit in limits
+}
+
+
 def _problem_description(problems: list[BMSProblem] | None) -> str | None:
     """Return the worst problem with its level and a count of others, within the state limit."""
     if problems is None:
@@ -407,6 +463,22 @@ async def async_setup_entry(
             )
 
     async_add_entities(entities + pack_sensors)
+
+    added_limits: set[Limit] = set()
+
+    @callback
+    def add_limit_sensors() -> None:
+        """Add sensors for limits reported for the first time."""
+        if new_limits := (bms.limits.keys() & LIMIT_SENSOR_TYPES.keys()) - added_limits:
+            added_limits.update(new_limits)
+            async_add_entities(
+                LimitSensor(bms, descr, mac, limit)
+                for limit, descr in LIMIT_SENSOR_TYPES.items()
+                if limit in new_limits
+            )
+
+    add_limit_sensors()
+    config_entry.async_on_unload(bms.async_add_listener(add_limit_sensors))
 
 
 class BMSSensor(CoordinatorEntity[BTBmsCoordinator], SensorEntity):
@@ -528,6 +600,49 @@ class PackSensor(BMSSensor):
             translation_placeholders={"id": str(self._pack_index)},
             parent_device_id=parent_device_id,
         )
+
+
+class LimitSensor(CoordinatorEntity[BTBmsCoordinator], SensorEntity):
+    """A protection threshold configured in the BMS."""
+
+    _unrecorded_attributes: frozenset[str] = frozenset({MATCH_ALL})
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        bms: BTBmsCoordinator,
+        descr: SensorEntityDescription,
+        unique_id: str,
+        limit: Limit,
+    ) -> None:
+        """Initialize the limit sensor."""
+        self._attr_unique_id = f"{DOMAIN}-{unique_id}-{descr.key}"
+        self._attr_device_info = bms.device_info
+        self.entity_description = descr
+        self._limit: Final = limit
+        super().__init__(bms)
+
+    @property
+    @override
+    def native_value(self) -> float | None:
+        """Return the trip point."""
+        threshold = self.coordinator.limits.get(self._limit)
+        return threshold.trip if threshold else None
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, float]:
+        """Return release point and trip delay, if reported."""
+        if not (threshold := self.coordinator.limits.get(self._limit)):
+            return {}
+        return {
+            key: value
+            for key, value in (
+                ("release", threshold.release),
+                ("delay", threshold.delay),
+            )
+            if value is not None
+        }
 
 
 class RSSISensor(SensorEntity):

@@ -6,7 +6,7 @@ from itertools import islice
 from time import monotonic
 from typing import Final, override
 
-from aiobmsble import BMSConnectionError, BMSError, BMSSample
+from aiobmsble import BMSConnectionError, BMSError, BMSLimits, BMSSample
 from aiobmsble.basebms import BaseBMS
 from bleak.backends.device import BLEDevice
 
@@ -48,6 +48,8 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
         )  # track BMS update issues
         self._mac: Final = ble_device.address
         self._stale: bool = False  # indicates no BMS response for significant time
+        self._limits_pending: bool = True
+        self.limits: BMSLimits = {}
 
         LOGGER.debug(
             "Initializing coordinator for %s (%s) as %s",
@@ -84,7 +86,7 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
     @override
     async def async_shutdown(self) -> None:
         """Shutdown coordinator and any connection."""
-        LOGGER.debug("Shutting down BMS (%s)", self.name)
+        LOGGER.debug("%s: Shutting down BMS.", self.name)
         await super().async_shutdown()
         await self._device.disconnect()
 
@@ -122,6 +124,24 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
         self.device_info.hw_version = bms_info.get("hw_version")
         self.device_info.model_id = bms_info.get("model_id")
         self.device_info.serial_number = bms_info.get("serial_number")
+        await self._async_update_limits()
+
+    async def _async_update_limits(self) -> None:
+        """Query the protection limits, retried with the next update on failure."""
+        try:
+            limits: Final[BMSLimits] = await self._device.limits()
+            LOGGER.debug("%s: BMS limits sample: %s", self.name, limits)
+        except BMSError as err:
+            LOGGER.debug(
+                "%s: failed to query limits (%s)", self.name, type(err).__name__
+            )
+            return
+
+        self._limits_pending = False
+        if limits != self.limits:
+            self.limits = limits
+            # required as unchanged sample data does not notify listeners
+            self.async_update_listeners()
 
     @override
     async def _async_update_data(self) -> BMSSample:
@@ -131,6 +151,7 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
 
         if self._device_stale():
             await self._device.disconnect(reset=True)
+            self._limits_pending = True
 
         start: Final = monotonic()
         try:
@@ -154,6 +175,7 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
                 },
             ) from err
         except BMSError as err:
+            self._limits_pending = True
             raise UpdateFailed(
                 translation_domain=DOMAIN, translation_key="bms_timeout"
             ) from err
@@ -164,5 +186,8 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
 
         self._link_q[-1] = True  # set success
         LOGGER.debug("%s: BMS data sample %s", self.name, bms_data)
+
+        if self._limits_pending:
+            await self._async_update_limits()
 
         return bms_data

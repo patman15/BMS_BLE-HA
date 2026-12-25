@@ -51,6 +51,42 @@
       "design_capacity": {
         "name": "Design capacity"
       },
+      "limit_cell_ovp": {
+        "name": "Cell overvoltage limit"
+      },
+      "limit_cell_uvp": {
+        "name": "Cell undervoltage limit"
+      },
+      "limit_pack_ovp": {
+        "name": "Pack overvoltage limit"
+      },
+      "limit_pack_uvp": {
+        "name": "Pack undervoltage limit"
+      },
+      "limit_charge_ocp": {
+        "name": "Charge overcurrent limit"
+      },
+      "limit_discharge_ocp": {
+        "name": "Discharge overcurrent limit"
+      },
+      "limit_charge_otp": {
+        "name": "Charge overtemperature limit"
+      },
+      "limit_charge_utp": {
+        "name": "Charge undertemperature limit"
+      },
+      "limit_discharge_otp": {
+        "name": "Discharge overtemperature limit"
+      },
+      "limit_discharge_utp": {
+        "name": "Discharge undertemperature limit"
+      },
+      "limit_fet_otp": {
+        "name": "MOSFET overtemperature limit"
+      },
+      "limit_fet_utp": {
+        "name": "MOSFET undertemperature limit"
+      },
       "link_quality": {
         "name": "Link quality"
       },
