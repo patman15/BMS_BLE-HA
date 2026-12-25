@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.22  # ruff version, needs to match installed version
+    rev: v0.17.5  # ruff version, needs to match installed version
     hooks:
       - id: ruff-check
   - repo: https://github.com/pre-commit/mirrors-mypy
