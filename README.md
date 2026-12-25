@@ -143,6 +143,7 @@ Platform | Entity | Unit | Description | Attributes
 `binary_sensor` | problem | `bool` | Indicates whether the BMS reports an issue or a plausibility check fails | Problem code
 `sensor` | delta cell voltage | `V` | Maximum difference between any two cell voltages | Cell voltages
 `sensor` | design capacity | `Ah` | Manufacturer design capacity, when provided by the BMS |
+`sensor`* | protection limits | `V`, `A`, `°C` | Trip points configured in the BMS (cell/pack voltage, current, temperature); only when provided by the BMS. Not to be used as charger/inverter set points | Release point and trip delay, when provided
 `sensor`* | highest cell voltage | `V` | Highest cell voltage |
 `sensor`* | highest cell voltage index | `#` | 1-based index of a cell at the highest voltage |
 `sensor`* | lowest cell voltage | `V` | Lowest cell voltage |

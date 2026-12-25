@@ -51,6 +51,42 @@
       "design_capacity": {
         "name": "Nominale Kapazität"
       },
+      "limit_cell_ovp": {
+        "name": "Grenzwert Zellüberspannung"
+      },
+      "limit_cell_uvp": {
+        "name": "Grenzwert Zellunterspannung"
+      },
+      "limit_pack_ovp": {
+        "name": "Grenzwert Packüberspannung"
+      },
+      "limit_pack_uvp": {
+        "name": "Grenzwert Packunterspannung"
+      },
+      "limit_charge_ocp": {
+        "name": "Grenzwert Ladeüberstrom"
+      },
+      "limit_discharge_ocp": {
+        "name": "Grenzwert Entladeüberstrom"
+      },
+      "limit_charge_otp": {
+        "name": "Grenzwert Ladeübertemperatur"
+      },
+      "limit_charge_utp": {
+        "name": "Grenzwert Ladeuntertemperatur"
+      },
+      "limit_discharge_otp": {
+        "name": "Grenzwert Entladeübertemperatur"
+      },
+      "limit_discharge_utp": {
+        "name": "Grenzwert Entladeuntertemperatur"
+      },
+      "limit_fet_otp": {
+        "name": "Grenzwert MOSFET-Übertemperatur"
+      },
+      "limit_fet_utp": {
+        "name": "Grenzwert MOSFET-Untertemperatur"
+      },
       "link_quality": {
         "name": "Verbindungsqualität"
       },

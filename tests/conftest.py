@@ -5,7 +5,17 @@ import logging
 from typing import Any, Final, override
 from uuid import UUID
 
-from aiobmsble import BMSConfig, BMSInfo, BMSProblem, BMSSample, PrbType, Severity
+from aiobmsble import (
+    BMSConfig,
+    BMSInfo,
+    BMSLimits,
+    BMSProblem,
+    BMSSample,
+    Limit,
+    PrbType,
+    Severity,
+    Threshold,
+)
 from aiobmsble.bms.dummy_bms import BMS as DummyBMS
 from aiobmsble.utils import available_bms
 from bleak import BleakClient
@@ -403,6 +413,9 @@ async def mock_update_full(self) -> BMSSample:
         heater=False,
     )
 
+async def mock_limits(_self) -> BMSLimits:
+    """Return mocked BMS limits."""
+    return {Limit.CELL_OVP: Threshold(trip=3.65)}
 
 async def mock_exception(_self) -> BMSSample:
     """Failing version of a BMS update to mock initial coordinator update."""

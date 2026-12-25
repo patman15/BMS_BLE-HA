@@ -5,12 +5,16 @@ import random
 from typing import Final
 
 from aiobmsble import (
+    BMSLimits,
     BMSProblem,
     BMSSample,
+    BMSTimeoutError,
+    Limit,
     PackSample,
     PrbType,
     Severity,
     TempSensor as TS,
+    Threshold,
 )
 from habluetooth import BluetoothServiceInfoBleak
 import pytest
@@ -44,7 +48,13 @@ from homeassistant.helpers.entity_component import async_update_entity
 import homeassistant.util.dt as dt_util
 
 from .bluetooth import inject_bluetooth_service_info_bleak
-from .conftest import PACK_SENSORS, SENSORS, mock_config, mock_devinfo_min
+from .conftest import (
+    PACK_SENSORS,
+    SENSORS,
+    mock_config,
+    mock_devinfo_min,
+    mock_update_min,
+)
 
 DEV_NAME: Final[str] = "sensor.config_test_dummy_bms"
 PACK_NAME: Final[str] = "pack"
@@ -472,6 +482,114 @@ async def test_pack_data_incomplete(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=UPDATE_INTERVAL))
     await hass.async_block_till_done(wait_background_tasks=True)
     assert sensor_states(pack=True) == pack_result
+
+
+@pytest.mark.usefixtures(
+    "enable_bluetooth", "patch_default_bleak_client", "patch_entity_enabled_default"
+)
+@pytest.mark.parametrize("fail_first", [False, True], ids=["on_init", "retry"])
+async def test_limit_sensors(
+    monkeypatch: pytest.MonkeyPatch,
+    bt_discovery: BluetoothServiceInfoBleak,
+    fail_first: bool,
+    hass: HomeAssistant,
+) -> None:
+    """Test that only reported limits get sensors, also if first reported later."""
+
+    limits: BMSLimits = {
+        Limit.CELL_OVP: Threshold(trip=3.65, release=3.4, delay=1.0),
+        Limit.CHARGE_UTP: Threshold(trip=0.0),
+    }
+    available: bool = not fail_first
+
+    async def patch_limits(_self) -> BMSLimits:
+        if not available:
+            raise BMSTimeoutError
+        return limits
+
+    bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
+    monkeypatch.setattr(f"{bms_class}.device_info", mock_devinfo_min)
+    monkeypatch.setattr(f"{bms_class}.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_class}.limits", patch_limits)
+
+    config: MockConfigEntry = mock_config()
+    config.add_to_hass(hass)
+    inject_bluetooth_service_info_bleak(hass, bt_discovery)
+    assert await hass.config_entries.async_setup(config.entry_id)
+    await hass.async_block_till_done()
+    assert config.state is ConfigEntryState.LOADED
+
+    def limit_states() -> dict[str, str]:
+        return {
+            entity.entity_id: entity.state
+            for entity in hass.states.async_all(["sensor"])
+            if entity.entity_id.endswith("_limit")
+        }
+
+    if fail_first:
+        assert not limit_states()
+        available = True
+        async_fire_time_changed(
+            hass, dt_util.utcnow() + timedelta(seconds=UPDATE_INTERVAL)
+        )
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert limit_states() == {
+        f"{DEV_NAME}_cell_overvoltage_limit": "3.65",
+        f"{DEV_NAME}_charge_undertemperature_limit": "0.0",
+    }
+    state: State | None = hass.states.get(f"{DEV_NAME}_cell_overvoltage_limit")
+    assert state is not None
+    assert state.attributes["release"] == 3.4
+    assert state.attributes["delay"] == 1.0
+    state = hass.states.get(f"{DEV_NAME}_charge_undertemperature_limit")
+    assert state is not None
+    assert not {"release", "delay"} & set(state.attributes)
+
+    bms = config.runtime_data
+    bms.limits.pop(Limit.CELL_OVP)
+    bms.async_update_listeners()
+    await hass.async_block_till_done()
+
+    state = hass.states.get(f"{DEV_NAME}_cell_overvoltage_limit")
+    assert state is not None
+    assert state.state == STATE_UNKNOWN
+    assert not {"release", "delay"} & set(state.attributes)
+
+
+@pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
+async def test_limit_sensors_disabled_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+    bt_discovery: BluetoothServiceInfoBleak,
+    hass: HomeAssistant,
+) -> None:
+    """Test that all limit sensors are registered disabled."""
+
+    async def patch_limits(_self) -> BMSLimits:
+        return {limit: Threshold(trip=1.0) for limit in Limit}
+
+    bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
+    monkeypatch.setattr(f"{bms_class}.device_info", mock_devinfo_min)
+    monkeypatch.setattr(f"{bms_class}.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_class}.limits", patch_limits)
+
+    config: MockConfigEntry = mock_config()
+    config.add_to_hass(hass)
+    inject_bluetooth_service_info_bleak(hass, bt_discovery)
+    assert await hass.config_entries.async_setup(config.entry_id)
+    await hass.async_block_till_done()
+
+    entries: list[er.RegistryEntry] = [
+        entry
+        for entry in er.async_entries_for_config_entry(
+            er.async_get(hass), config.entry_id
+        )
+        if "-limit_" in entry.unique_id
+    ]
+    assert len(entries) == len(Limit)
+    assert all(
+        entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION for entry in entries
+    )
 
 
 def test_cell_voltage_index_randomizes(monkeypatch: pytest.MonkeyPatch) -> None:

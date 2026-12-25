@@ -1,5 +1,6 @@
 """Test the BLE Battery Management System integration config flow."""
 
+import logging
 from typing import Any, Final
 from unittest.mock import AsyncMock
 
@@ -41,6 +42,7 @@ from .conftest import (
     mock_config_v1_0,
     mock_config_v2_0,
     mock_devinfo_min,
+    mock_limits,
     mock_update_full,
     mock_update_min,
 )
@@ -317,6 +319,7 @@ async def test_async_setup_entry(
     bms_module: Final[str] = f"aiobmsble.bms.{bms_fixture}"
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     assert await hass.config_entries.async_setup(cfg.entry_id)
     await hass.async_block_till_done()
@@ -521,9 +524,10 @@ async def test_options_effect(
 
     def mock_bms_init(
         _self,
-        _ble_device: BLEDevice,
+        ble_device: BLEDevice,
+        *,
         config: BMSConfig | None = None,
-        _logger_name: str = "",
+        logger: logging.Logger | None = None,
     ) -> None:
         if config is not None:
             options[CONF_KEEP_ALIVE] = config.keep_alive
@@ -538,6 +542,7 @@ async def test_options_effect(
     monkeypatch.setattr(f"{bms_module}.BMS.__init__", mock_bms_init)
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     await hass.async_block_till_done()
 
@@ -654,6 +659,7 @@ async def test_migrate_entry_from_v0_1(
     bms_module: Final[str] = f"aiobmsble.bms.{(cfg.data['type'][:-3]).lower()}_bms"
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     assert await hass.config_entries.async_setup(cfg.entry_id)
     await hass.async_block_till_done()
@@ -681,6 +687,7 @@ async def test_migrate_entry_from_v1_0(
     bms_module: Final[str] = f"aiobmsble.bms.{str(cfg.data['type']).rsplit('.', 1)[-1]}"
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     assert await hass.config_entries.async_setup(cfg.entry_id)
     await hass.async_block_till_done()
@@ -711,6 +718,7 @@ async def test_migrate_entry_from_v2_0(
     )
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     assert await hass.config_entries.async_setup(cfg.entry_id)
     await hass.async_block_till_done()
