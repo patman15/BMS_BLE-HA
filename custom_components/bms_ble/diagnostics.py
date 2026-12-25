@@ -16,25 +16,27 @@ TO_REDACT: frozenset[str] = frozenset(
     {ATTR_AREA_ID, ATTR_ID, CONF_PASSWORD, "entry_id", "serial_number"}
 )
 
-
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: BTBmsConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
 
-    adapter_info: str = "unavailable"
+    adapter_info: list[str] = ["unavailable"]
     coord: Final[BTBmsCoordinator] = entry.runtime_data
     mac: str = str(entry.unique_id)
 
     if (adv_data := async_last_service_info(hass, address=mac, connectable=True)) and (
-        adapter := dr.async_get(hass).async_get_device(
+        adapter_matches := dr.async_get(hass).async_get_devices(
             connections={(BT_DOMAIN, adv_data.source)}
         )
     ):
-        adapter_info = (
-            f"{adapter.name}, {adapter.manufacturer} ({adapter.model}/"
-            f"{adapter.model_id}): {adapter.hw_version}, {adapter.sw_version}"
-        )
+        adapter_info = [
+            (
+                f"{adapter.name}, {adapter.manufacturer} ({adapter.model}/"
+                f"{adapter.model_id}): {adapter.hw_version}, {adapter.sw_version}"
+            )
+            for adapter in adapter_matches
+        ]
 
     return {
         "config_entry": async_redact_data(entry.as_dict(), TO_REDACT),
