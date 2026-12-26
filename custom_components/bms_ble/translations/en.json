@@ -113,7 +113,10 @@
         }
       },
       "problem_description": {
-        "name": "Problem description"
+        "name": "Problem description",
+        "state": {
+          "ok": "OK"
+        }
       },
       "runtime": {
         "name": "Runtime"

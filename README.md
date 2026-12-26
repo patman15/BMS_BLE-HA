@@ -143,7 +143,7 @@ Platform | Entity | Unit | Description | Attributes
 `binary_sensor` | problem | `bool` | Indicates whether the BMS reports an issue or a plausibility check fails | Problem code
 `sensor` | delta cell voltage | `V` | Maximum difference between any two cell voltages | Cell voltages
 `sensor` | design capacity | `Ah` | Manufacturer design capacity, when provided by the BMS |
-`sensor`* | protection limits | `V`, `A`, `°C` | Trip points configured in the BMS (cell/pack voltage, current, temperature); only when provided by the BMS. Not to be used as charger/inverter set points | Release point and trip delay, when provided
+`sensor`* | protection limits | `V`, `A`, `°C` | Trip points configured in the BMS (cell/pack voltage, current, temperature); only when provided by the BMS. | Release point and trip delay, when provided
 `sensor`* | highest cell voltage | `V` | Highest cell voltage |
 `sensor`* | highest cell voltage index | `#` | 1-based index of a cell at the highest voltage |
 `sensor`* | lowest cell voltage | `V` | Lowest cell voltage |
@@ -374,7 +374,7 @@ all [contributors of aiobmsble](https://github.com/patman15/aiobmsble?tab=readme
 [license-shield]: https://img.shields.io/github/license/patman15/BMS_BLE-HA?style=for-the-badge&color=orange&cacheSeconds=86400
 [releases-shield]: https://img.shields.io/github/release/patman15/BMS_BLE-HA.svg?style=for-the-badge&cacheSeconds=14400
 [releases]: https://github.com/patman15/BMS_BLE-HA/releases
-[effort-shield]: https://img.shields.io/badge/Effort%20spent-1390_hours-gold?style=for-the-badge&cacheSeconds=86400
+[effort-shield]: https://img.shields.io/badge/Effort%20spent-1392_hours-gold?style=for-the-badge&cacheSeconds=86400
 [install-shield]: https://img.shields.io/badge/dynamic/json?style=for-the-badge&color=green&logo=home-assistant&logoColor=ccc&label=Marketplace&suffix=%20Installs&cacheSeconds=15600&url=https://analytics.home-assistant.io/custom_integrations.json&query=$.bms_ble.total&cacheSeconds=14400
 [btproxy-url]: https://esphome.io/components/bluetooth_proxy
 [custint-url]: https://www.home-assistant.io/common-tasks/general/#defining-a-custom-polling-interval

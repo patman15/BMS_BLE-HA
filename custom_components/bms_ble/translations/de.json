@@ -102,7 +102,7 @@
       "min_cell_voltage_index": {
         "name": "Zelle mit der niedrigsten Spannung"
       },
-          "problem_severity": {
+      "problem_severity": {
         "name": "Problem severity",
         "state": {
           "ok": "OK",
@@ -113,7 +113,10 @@
         }
       },
       "problem_description": {
-        "name": "Problembeschreibung"
+        "name": "Problembeschreibung",
+        "state": {
+          "ok": "OK"
+        }
       },
       "runtime": {
         "name": "Laufzeit"
