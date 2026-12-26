@@ -23,6 +23,7 @@ from homeassistant.const import (
     MAX_LENGTH_STATE_STATE,
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    STATE_OK,
     EntityCategory,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
@@ -195,11 +196,13 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         value_fn=lambda data: data.get("delta_cell_voltage"),
     ),
     BmsEntityDescription(
+        data_key=ATTR_CELL_VOLTAGES,
         device_class=SensorDeviceClass.VOLTAGE,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         key=ATTR_MAX_VOLTAGE,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        optional=True,  # n/a on parent if child devices
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=3,
         translation_key=ATTR_MAX_VOLTAGE,
@@ -208,11 +211,13 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         ),
     ),
     BmsEntityDescription(
+        data_key=ATTR_CELL_VOLTAGES,
         device_class=SensorDeviceClass.VOLTAGE,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         key=ATTR_MIN_VOLTAGE,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        optional=True,  # n/a on parent if child devices
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=3,
         translation_key=ATTR_MIN_VOLTAGE,
@@ -221,26 +226,30 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         ),
     ),
     BmsEntityDescription(
+        data_key=ATTR_CELL_VOLTAGES,
         device_class=SensorDeviceClass.ENUM,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         key=ATTR_MAX_VOLTAGE_IDX,
+        optional=True,  # n/a on parent if child devices
         translation_key=ATTR_MAX_VOLTAGE_IDX,
         value_fn=lambda data: _cell_voltage_index(data, maximum=True),
     ),
     BmsEntityDescription(
+        data_key=ATTR_CELL_VOLTAGES,
         device_class=SensorDeviceClass.ENUM,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         key=ATTR_MIN_VOLTAGE_IDX,
+        optional=True,  # n/a on parent if child devices
         translation_key=ATTR_MIN_VOLTAGE_IDX,
         value_fn=lambda data: _cell_voltage_index(data, maximum=False),
     ),
     BmsEntityDescription(
+        data_key=ATTR_PROBLEMS,
         device_class=SensorDeviceClass.ENUM,
         entity_category=EntityCategory.DIAGNOSTIC,
         key=ATTR_PROBLEM_SEVERITY,
-        data_key=ATTR_PROBLEMS,
         optional=True,
         options=[level.name.lower() for level in Severity],
         translation_key=ATTR_PROBLEM_SEVERITY,
@@ -362,7 +371,7 @@ def _problem_description(problems: list[BMSProblem] | None) -> str | None:
     if problems is None:
         return None
     if not problems:
-        return str(Severity.OK.name.lower())
+        return STATE_OK
     ordered: Final = sorted(problems, key=lambda p: p.level, reverse=True)
     worst: Final = ordered[0]
     suffix: Final = f" ({worst.level.name.lower()})" + (

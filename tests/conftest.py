@@ -407,6 +407,7 @@ async def mock_update_full(self) -> BMSSample:
         balancer=False,
         battery_charging=True,
         battery_health=73,
+        cell_voltages=[3.1, 3.2, 3.3, 3.4],
         charge_mosfet=False,
         design_capacity=173,
         discharge_mosfet=False,
