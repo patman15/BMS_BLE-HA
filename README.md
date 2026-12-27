@@ -35,8 +35,8 @@ This integration allows to monitor Bluetooth Low Energy (BLE) battery management
 - 123\\SmartBMS gen3 (show up as `123\\SmartBMS`)
 - ABC/SOK BMS (show up as `ABC-`&#x2026;, `SOK-`&#x2026;)
 - Allpowers power station
-- Buknuwo batteries (show up as `CDZG`&#x2026;), MEYULMOL batteries (show up as `MEY-`&#x2026;)
 - ANT BMS (show up as `ANT-BLE`&#x2026;)
+- Buknuwo batteries (show up as `CDZG`&#x2026;), MEYULMOL batteries (show up as `MEY-`&#x2026;)
 - CBT Power BMS, Creabest batteries
 - D-powercore BMS (show up as `DXB-`&#x2026;), Fliteboard batteries (show up as `TBA-`&#x2026;)
 - Daly BMS (show up as `DL-`&#x2026;)
@@ -44,6 +44,7 @@ This integration allows to monitor Bluetooth Low Energy (BLE) battery management
     - Bulltron batteries
 - Daren BMS (show up as `DWF`&#x2026;), JBD with modified FW
 - Dometic Büttner Tempra batteries
+- E&J Pro BMS (show up as `EJ`&#x2026;)
 - E&J Technology BMS (show up as `libatt`&#x2026;)
     - AG Automotive batteries (show up as `AG...L`&#x2026;)
     - Chins batteries (show up as `G-..V...Ah`&#x2026;)
@@ -55,7 +56,6 @@ This integration allows to monitor Bluetooth Low Energy (BLE) battery management
 - Ective, Startcraft, Topband batteries (show up as `$PFLAC`&#x2026;, `NWJ20`&#x2026;, `ZM20`&#x2026;)
 - EG4 LL BMS
     - Sungold batteries
-- E&J Pro BMS (show up as `EJ`&#x2026;)
 - Eleksol batteries
 - Epoch Pro BMS
 - Felicity ESS (show up as `F10`&#x2026;) and FLB batteries (show up as `F07`&#x2026;)
@@ -72,22 +72,22 @@ This integration allows to monitor Bluetooth Low Energy (BLE) battery management
 - KS48x00 series BMS (show up as `BL-`&#x2026;, `HSKS-`&#x2026; or `KS-`&#x2026;)
     - BEMORY, Braun Power batteries
     - Docan Energy/power, Vanvolt Arctic Pro, VoltPolska batteries
-- Lithionics NeverDie smart BMS (show up as `Li.-`&#x2026;)
 - LiPower BMS
     - Ective batteries, Ective BM X monitor
+- Lithionics NeverDie smart BMS (show up as `Li.-`&#x2026;)
 - NEEY balancer (4th gen) (show up as `GW-24S`&#x2026;), NEEY BMS v2
 - Offgridtec LiFePo4 Smart Pro: type A & B (show up as `SmartBat-A`&#x2026; or `SmartBat-B`&#x2026;)
 - PaceEX BMS (show up as `PC-`&#x2026;)
 - Pro BMS Smart Shunt
     - Foxwell BT630
     - Leagend CM100
+- Pylontech RT series batteries (show up as `RT12`&#x2026;, `RT24`&#x2026;, `RT48`&#x2026;)
 - Redodo BMS
     - ECO-WORTHY (show up as `T-12`&#x2026; or `T-24`&#x2026;), LiTime, Power Queen, Starry Sea batteries `S-*`&#x2026; or `SS-*`&#x2026;
 - Renogy BMS, Renogy Pro BMS
 - Rolls VB series BMS
 - RoyPow (Fish) batteries
     - Lion Energy Safari
-- Pylontech RT series batteries (show up as `RT12`&#x2026;, `RT24`&#x2026;, `RT48`&#x2026;)
 - Saftkiste BMS
 - Saihang BMS (show up as `SH`&#x2026;)
     - Anenji, Aninerel, SANDISOLAR (show up as `HL`&#x2026;) batteries
@@ -99,10 +99,10 @@ This integration allows to monitor Bluetooth Low Energy (BLE) battery management
 - Super-B Epsilon v2 BMS (show up as `Epsilon`&#x2026;)
 - TDT BMS
     - Enerdrive B-TEC, GoKWh, Wattcycle batteries, Wattcycle Super Mini batteries
+- TianPower BMS (show up as `TP_`&#x2026;)
 - Topband BMS
     - Ective, Enerdrive B-TEC, KiloVault, LiFeBlue, Noovi, Startcraft, Wattstunde batteries
     - PowerXtreme batteries
-- TianPower BMS (show up as `TP_`&#x2026;)
 - Vatrer BMS (show up as `YYMMDDVVVAAAAxx` (date, V, Ah))
     - C4S100 batteries (show up as `C4S100IE`&#x2026;)
 - Volta Power Systems myVolta CAN BLE adapter (show up as `VPS-`&#x2026;)
