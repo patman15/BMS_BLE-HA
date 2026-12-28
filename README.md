@@ -123,7 +123,7 @@ Platform | Entity | Unit | Description | Attributes
 `binary_sensor` | battery charging | `bool` | Indicates whether the battery is charging | battery mode
 `sensor` | battery level | `%` | State of charge: 100% is full and 0% is empty |
 `sensor` | battery health | `%` | Battery health, when provided by the BMS |
-`sensor` | current | `A` | Positive while charging and negative while discharging | Balance current and heater current, when provided
+`sensor` | current | `A` | Positive while charging and negative while discharging | Balance current, heater current
 `sensor` | cycles | `#` | Lifetime number of charge cycles |
 `sensor` | power | `W` | Positive while charging and negative while discharging |
 `sensor` | problem severity | `enum` | Worst reported problem level: `ok`, `info`, `warn`, `protect` or `fault` | Problem code
@@ -374,7 +374,7 @@ all [contributors of aiobmsble](https://github.com/patman15/aiobmsble?tab=readme
 [license-shield]: https://img.shields.io/github/license/patman15/BMS_BLE-HA?style=for-the-badge&color=orange&cacheSeconds=86400
 [releases-shield]: https://img.shields.io/github/release/patman15/BMS_BLE-HA.svg?style=for-the-badge&cacheSeconds=14400
 [releases]: https://github.com/patman15/BMS_BLE-HA/releases
-[effort-shield]: https://img.shields.io/badge/Effort%20spent-1392_hours-gold?style=for-the-badge&cacheSeconds=86400
+[effort-shield]: https://img.shields.io/badge/Effort%20spent-1394_hours-gold?style=for-the-badge&cacheSeconds=86400
 [install-shield]: https://img.shields.io/badge/dynamic/json?style=for-the-badge&color=green&logo=home-assistant&logoColor=ccc&label=Marketplace&suffix=%20Installs&cacheSeconds=15600&url=https://analytics.home-assistant.io/custom_integrations.json&query=$.bms_ble.total&cacheSeconds=14400
 [btproxy-url]: https://esphome.io/components/bluetooth_proxy
 [custint-url]: https://www.home-assistant.io/common-tasks/general/#defining-a-custom-polling-interval
