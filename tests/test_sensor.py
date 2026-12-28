@@ -489,10 +489,10 @@ async def test_limit_sensors(
 ) -> None:
     """Test that only reported limits get sensors, also if first reported later."""
 
-    limits: BMSLimits = {
+    limits = BMSLimits({
         Limit.CELL_OVP: Threshold(trip=3.65, release=3.4, delay=1.0),
         Limit.CHARGE_UTP: Threshold(trip=0.0),
-    }
+    })
     available: bool = not fail_first
 
     async def patch_limits(_self) -> BMSLimits:
@@ -559,7 +559,7 @@ async def test_limit_sensors_disabled_by_default(
     """Test that all limit sensors are registered disabled."""
 
     async def patch_limits(_self) -> BMSLimits:
-        return {limit: Threshold(trip=1.0) for limit in Limit}
+        return BMSLimits({limit: Threshold(trip=1.0) for limit in Limit})
 
     bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
     monkeypatch.setattr(f"{bms_class}.device_info", mock_devinfo_min)

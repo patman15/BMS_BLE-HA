@@ -97,7 +97,7 @@ async def test_limits_reconnect(
         nonlocal queries
         queries += 1
         await _self._connect()
-        return {Limit.CELL_OVP: Threshold(trip=3.0 + queries)}
+        return BMSLimits({Limit.CELL_OVP: Threshold(trip=3.0 + queries)})
 
     monkeypatch.setattr(MockBMS, "limits", patch_limits)
     bms: Final[MockBMS] = mock_bms()

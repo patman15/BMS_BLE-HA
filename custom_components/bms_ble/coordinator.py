@@ -49,7 +49,7 @@ class BTBmsCoordinator(DataUpdateCoordinator[BMSSample]):
         self._mac: Final = ble_device.address
         self._stale: bool = False  # indicates no BMS response for significant time
         self._request_limits: bool = True
-        self.limits: BMSLimits = {}
+        self.limits: BMSLimits = BMSLimits()
 
         LOGGER.debug(
             "Initializing coordinator for %s (%s) as %s",
