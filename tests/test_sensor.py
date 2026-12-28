@@ -22,26 +22,12 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.bms_ble import sensor as sensor_module
 from custom_components.bms_ble.const import (
-    ATTR_BALANCE_CUR,
-    ATTR_BATTERY_HEALTH,
-    ATTR_CELL_VOLTAGES,
-    ATTR_CURRENT,
-    ATTR_CYCLES,
-    ATTR_DELTA_VOLTAGE,
-    ATTR_DESIGN_CAP,
-    ATTR_LQ,
-    ATTR_POWER,
-    ATTR_RUNTIME,
     DOMAIN,
     UPDATE_INTERVAL,
+    BmsEntityStateAttribute,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import (
-    ATTR_TEMPERATURE,
-    ATTR_VOLTAGE,
-    MAX_LENGTH_STATE_STATE,
-    STATE_UNKNOWN,
-)
+from homeassistant.const import MAX_LENGTH_STATE_STATE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.entity_component import async_update_entity
@@ -110,21 +96,21 @@ async def test_update(
         )
 
     _result_dict: Final[dict[str, str]] = {
-        f"{DEV_NAME}_{ATTR_VOLTAGE}": "17.0",
+        f"{DEV_NAME}_voltage": "17.0",
         f"{DEV_NAME}_battery": "42",
-        f"{DEV_NAME}_{ATTR_BATTERY_HEALTH}": "73",
-        f"{DEV_NAME}_{ATTR_TEMPERATURE}": "43.86",
-        f"{DEV_NAME}_{ATTR_CURRENT}": "1.5",
-        f"{DEV_NAME}_{ATTR_DESIGN_CAP}": "200",
+        f"{DEV_NAME}_battery_health": "73",
+        f"{DEV_NAME}_temperature": "43.86",
+        f"{DEV_NAME}_current": "1.5",
+        f"{DEV_NAME}_design_capacity": "200",
         f"{DEV_NAME}_stored_energy": STATE_UNKNOWN,
-        f"{DEV_NAME}_{ATTR_CYCLES}": STATE_UNKNOWN,
-        f"{DEV_NAME}_{ATTR_DELTA_VOLTAGE}": "0.123",
+        f"{DEV_NAME}_cycles": STATE_UNKNOWN,
+        f"{DEV_NAME}_delta_cell_voltage": "0.123",
         f"{DEV_NAME}_highest_cell_voltage": "3.123",
         f"{DEV_NAME}_lowest_cell_voltage": "3",
         f"{DEV_NAME}_cell_with_highest_voltage": "3",
         f"{DEV_NAME}_cell_with_lowest_voltage": "2",
-        f"{DEV_NAME}_{ATTR_POWER}": STATE_UNKNOWN,
-        f"{DEV_NAME}_{ATTR_RUNTIME}": STATE_UNKNOWN,
+        f"{DEV_NAME}_power": STATE_UNKNOWN,
+        f"{DEV_NAME}_runtime": STATE_UNKNOWN,
         f"{DEV_NAME}_problem_severity": "warn",
         f"{DEV_NAME}_problem_description": "mock_problem (warn)",
         f"{DEV_NAME}_{PACK_NAME}_1_battery": "1.0",
@@ -179,7 +165,7 @@ async def test_update(
     assert (
         data
         == {
-            f"{DEV_NAME}_{ATTR_LQ}": "0",
+            f"{DEV_NAME}_link_quality": "0",
             f"{DEV_NAME}_signal_strength": STATE_UNKNOWN,
         }
         | _result_dict
@@ -191,9 +177,9 @@ async def test_update(
     # check that link quality has been updated, since the coordinator and the LQ sensor are
     # asynchronous to each other, a race condition can happen, thus update LQ sensor again
     # to cover the case that LQ is updated before the coordinator changes the value
-    lq: Final[State | None] = hass.states.get(f"{DEV_NAME}_{ATTR_LQ}")
+    lq: Final[State | None] = hass.states.get(f"{DEV_NAME}_link_quality")
     assert lq is not None and int(lq.state) >= 50
-    await async_update_entity(hass, f"{DEV_NAME}_{ATTR_LQ}")
+    await async_update_entity(hass, f"{DEV_NAME}_link_quality")
     await hass.async_block_till_done()
 
     data = {  # check sensors only (ignore other platforms)
@@ -203,7 +189,7 @@ async def test_update(
     assert (
         data
         == {
-            f"{DEV_NAME}_{ATTR_LQ}": "66",  # initial update + one UPDATE_INTERVAL
+            f"{DEV_NAME}_link_quality": "66",  # initial update + one UPDATE_INTERVAL
             f"{DEV_NAME}_signal_strength": "-61",
         }
         | _result_dict
@@ -242,14 +228,18 @@ async def test_update(
         assert pack_entity.device_id in pack_device_ids
 
     for sensor, attribute, value in (
-        (ATTR_DELTA_VOLTAGE, ATTR_CELL_VOLTAGES, [3.1, 3, 3.123]),
-        (ATTR_CURRENT, ATTR_BALANCE_CUR, [-1.234]),
-        (ATTR_CURRENT, "heater_current", [2.5]),
+        (
+            "delta_cell_voltage",
+            BmsEntityStateAttribute.CELL_VOLTAGES,
+            [3.1, 3, 3.123],
+        ),
+        ("current", BmsEntityStateAttribute.BALANCE_CURRENT, [-1.234]),
+        ("current", BmsEntityStateAttribute.HEATER_CURRENT, [2.5]),
     ):
         state: State | None = hass.states.get(f"{DEV_NAME}_{sensor}")
-        assert (
-            state is not None and state.attributes[attribute] == value
-        ), f"failed to verify attribute {attribute} for sensor {sensor}"
+        assert state is not None and state.attributes[attribute] == value, (
+            f"failed to verify attribute {attribute} for sensor {sensor}"
+        )
 
     for sensor in ("highest_cell_voltage", "lowest_cell_voltage"):
         state = hass.states.get(f"{DEV_NAME}_{sensor}")
@@ -449,10 +439,10 @@ async def test_pack_data_incomplete(
         }
 
     main_states: Final[dict[str, str]] = {
-        f"{DEV_NAME}_{ATTR_VOLTAGE}": "17.0",
+        f"{DEV_NAME}_voltage": "17.0",
         f"{DEV_NAME}_battery": "42",
-        f"{DEV_NAME}_{ATTR_TEMPERATURE}": "43.86",
-        f"{DEV_NAME}_{ATTR_CURRENT}": "1.5",
+        f"{DEV_NAME}_temperature": "43.86",
+        f"{DEV_NAME}_current": "1.5",
     }
 
     for entity_id, state in main_states.items():
@@ -475,7 +465,10 @@ async def test_pack_data_incomplete(
 
     for entity in hass.states.async_all(["sensor"]):
         if f"_{PACK_NAME}_" in entity.entity_id:
-            assert not set(entity.attributes) & {ATTR_CELL_VOLTAGES, "cell_number"}
+            assert not set(entity.attributes) & {
+                BmsEntityStateAttribute.CELL_VOLTAGES,
+                "cell_number",
+            }
 
     # pack data returns with the following update
     update_with_packs = True
