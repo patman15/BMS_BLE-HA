@@ -36,6 +36,30 @@
       "design_capacity": {
         "default": "mdi:battery"
       },
+      "limit_charge_ocp": {
+        "default": "mdi:current-dc"
+      },
+      "limit_charge_otp": {
+        "default": "mdi:thermometer-high"
+      },
+      "limit_charge_utp": {
+        "default": "mdi:thermometer-low"
+      },
+      "limit_discharge_ocp": {
+        "default": "mdi:current-dc"
+      },
+      "limit_discharge_otp": {
+        "default": "mdi:thermometer-high"
+      },
+      "limit_discharge_utp": {
+        "default": "mdi:thermometer-low"
+      },
+      "limit_fet_otp": {
+        "default": "mdi:thermometer-high"
+      },
+      "limit_fet_utp": {
+        "default": "mdi:thermometer-low"
+      },
       "link_quality": {
         "default": "mdi:link"
       },
