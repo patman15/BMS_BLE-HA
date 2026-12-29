@@ -1,10 +1,13 @@
 """Test the BLE Battery Management System integration config flow."""
 
+import json
+import logging
+from pathlib import Path
 from typing import Any, Final
 from unittest.mock import AsyncMock
 
 from aiobmsble import BMSConfig
-from aiobmsble.test_data import bms_advertisements
+from aiobmsble.test_data import BMSAdvSample, bms_advertisements
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 from home_assistant_bluetooth import BluetoothServiceInfoBleak
@@ -18,6 +21,7 @@ from custom_components.bms_ble.const import (
     CONF_KEEP_ALIVE,
     DOMAIN,
 )
+from homeassistant.components.bluetooth.match import ble_device_matches
 from homeassistant.config_entries import (
     SOURCE_BLUETOOTH,
     SOURCE_USER,
@@ -29,6 +33,7 @@ from homeassistant.const import ATTR_BATTERY_CHARGING, CONF_ADDRESS, CONF_PASSWO
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.helpers import entity_registry as er
+from homeassistant.loader import BluetoothMatcherOptional
 
 from .bluetooth import generate_ble_device, inject_bluetooth_service_info_bleak
 from .conftest import (
@@ -41,25 +46,27 @@ from .conftest import (
     mock_config_v1_0,
     mock_config_v2_0,
     mock_devinfo_min,
+    mock_limits,
     mock_update_full,
     mock_update_min,
 )
 
+MANIFEST_MATCHERS: Final[list[BluetoothMatcherOptional]] = json.loads(
+    (
+        Path(__file__).parents[1] / "custom_components" / "bms_ble" / "manifest.json"
+    ).read_text(encoding="UTF-8")
+)["bluetooth"]
 
-@pytest.fixture(
-    name="advertisement",
-    params=bms_advertisements(),
-    ids=lambda param: param[2],
-)
-def bms_adv(request: pytest.FixtureRequest) -> BluetoothServiceInfoBleak:
-    """Return BMS advertisement data for discovery testing."""
-    dev: Final[AdvertisementData] = request.param[0]
-    address: Final[str] = request.param[1]
+
+def _service_info(sample: BMSAdvSample) -> BluetoothServiceInfoBleak:
+    """Convert an aiobmsble test advertisement to a HA Bluetooth service info."""
+    dev: Final[AdvertisementData] = sample.advertisement
+    address: Final[str] = sample.address
     return BluetoothServiceInfoBleak(
         name=str(dev.local_name),
         address=address,
         device=generate_ble_device(
-            address=address, name=dev.local_name, details=request.param[2]
+            address=address, name=dev.local_name, details=sample.bms_type
         ),
         rssi=dev.rssi,
         service_uuids=dev.service_uuids,
@@ -71,6 +78,30 @@ def bms_adv(request: pytest.FixtureRequest) -> BluetoothServiceInfoBleak:
         time=0,
         tx_power=dev.tx_power,
     )
+
+
+@pytest.mark.parametrize(
+    "sample", bms_advertisements(), ids=lambda sample: sample.bms_type
+)
+def test_manifest_matches_advertisement(sample: BMSAdvSample) -> None:
+    """Fast check that manifest.json forwards every aiobmsble advertisement to HA."""
+    service_info: Final[BluetoothServiceInfoBleak] = _service_info(sample)
+    assert any(
+        ble_device_matches(matcher, service_info)
+        for matcher in MANIFEST_MATCHERS
+    ), f"No manifest.json matcher for {sample.bms_type}: {sample.advertisement}"
+
+
+@pytest.fixture(
+    name="advertisement",
+    # full flow is slow, run it only once per BMS type
+    # manifest is checked in test_manifest_matches_advertisement
+    params=tuple({sample.bms_type: sample for sample in bms_advertisements()}.values()),
+    ids=lambda sample: sample.bms_type,
+)
+def bms_adv(request: pytest.FixtureRequest) -> BluetoothServiceInfoBleak:
+    """Return BMS advertisement data for discovery testing."""
+    return _service_info(request.param)
 
 
 @pytest.mark.usefixtures("enable_bluetooth")
@@ -317,6 +348,7 @@ async def test_async_setup_entry(
     bms_module: Final[str] = f"aiobmsble.bms.{bms_fixture}"
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     assert await hass.config_entries.async_setup(cfg.entry_id)
     await hass.async_block_till_done()
@@ -521,9 +553,10 @@ async def test_options_effect(
 
     def mock_bms_init(
         _self,
-        _ble_device: BLEDevice,
+        ble_device: BLEDevice,
+        *,
         config: BMSConfig | None = None,
-        _logger_name: str = "",
+        logger: logging.Logger | None = None,
     ) -> None:
         if config is not None:
             options[CONF_KEEP_ALIVE] = config.keep_alive
@@ -538,6 +571,7 @@ async def test_options_effect(
     monkeypatch.setattr(f"{bms_module}.BMS.__init__", mock_bms_init)
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     await hass.async_block_till_done()
 
@@ -654,6 +688,7 @@ async def test_migrate_entry_from_v0_1(
     bms_module: Final[str] = f"aiobmsble.bms.{(cfg.data['type'][:-3]).lower()}_bms"
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     assert await hass.config_entries.async_setup(cfg.entry_id)
     await hass.async_block_till_done()
@@ -681,6 +716,7 @@ async def test_migrate_entry_from_v1_0(
     bms_module: Final[str] = f"aiobmsble.bms.{str(cfg.data['type']).rsplit('.', 1)[-1]}"
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     assert await hass.config_entries.async_setup(cfg.entry_id)
     await hass.async_block_till_done()
@@ -711,6 +747,7 @@ async def test_migrate_entry_from_v2_0(
     )
     monkeypatch.setattr(f"{bms_module}.BMS.device_info", mock_devinfo_min)
     monkeypatch.setattr(f"{bms_module}.BMS.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_module}.BMS.limits", mock_limits)
 
     assert await hass.config_entries.async_setup(cfg.entry_id)
     await hass.async_block_till_done()

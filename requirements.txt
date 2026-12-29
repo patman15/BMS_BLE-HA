@@ -1,7 +1,7 @@
 homeassistant==2026.12.2
 aiobmsble @ git+https://github.com/patman15/aiobmsble.git@issue-895-add-support-fo-litime-50
-ruff~=0.15.0
-pylint~=4.0.6
-pylint-per-file-ignores~=3.2.1
-pre-commit~=4.6.0
-mypy~=2.4.0
+ruff~=0.17.5
+pylint~=4.1.4
+pylint-per-file-ignores~=4.0.0
+prek~=0.6.2
+mypy~=2.4.1

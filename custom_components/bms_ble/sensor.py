@@ -7,7 +7,7 @@ from random import choice
 from statistics import fmean
 from typing import Any, Final, Literal, cast, override
 
-from aiobmsble import BMSProblem, BMSSample, PackSample, Severity, TSKind
+from aiobmsble import BMSProblem, BMSSample, Limit, PackSample, Severity, TSKind
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -23,6 +23,7 @@ from homeassistant.const import (
     MAX_LENGTH_STATE_STATE,
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    STATE_OK,
     EntityCategory,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
@@ -31,38 +32,14 @@ from homeassistant.const import (
     UnitOfTemperature,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import ChildDeviceInfo, format_mac
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import BTBmsConfigEntry
-from .const import (
-    ATTR_BALANCE_CUR,
-    ATTR_BATTERY_HEALTH,
-    ATTR_CELL_VOLTAGES,
-    ATTR_CURRENT,
-    ATTR_CYCLE_ENRG,
-    ATTR_CYCLES,
-    ATTR_DELTA_VOLTAGE,
-    ATTR_DESIGN_CAP,
-    ATTR_HEATER_CURRENT,
-    ATTR_LQ,
-    ATTR_MAX_VOLTAGE,
-    ATTR_MAX_VOLTAGE_IDX,
-    ATTR_MIN_VOLTAGE,
-    ATTR_MIN_VOLTAGE_IDX,
-    ATTR_POWER,
-    ATTR_PROBLEM_DESCRIPTION,
-    ATTR_PROBLEM_KINDS,
-    ATTR_PROBLEM_SEVERITY,
-    ATTR_PROBLEMS,
-    ATTR_RSSI,
-    ATTR_RUNTIME,
-    DOMAIN,
-    LOGGER,
-)
+from .const import DOMAIN, LOGGER, BmsEntityStateAttribute, BmsSensorKey
 from .coordinator import BTBmsCoordinator
 
 PARALLEL_UPDATES = 0
@@ -71,7 +48,7 @@ PARALLEL_UPDATES = 0
 class BmsEntityDescription(SensorEntityDescription, frozen_or_thawed=True):
     """Describes BMS sensor entity."""
 
-    attr_fn: Callable[[BMSSample | PackSample], dict[str, list[int | float]] | None] = (
+    attr_fn: Callable[[BMSSample | PackSample], dict[str, list[float]] | None] = (
         lambda data: None
     )
     data_key: str | None = None
@@ -97,11 +74,11 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         value_fn=lambda data: data.get("battery_level"),
     ),
     BmsEntityDescription(
-        key=ATTR_BATTERY_HEALTH,
+        key=BmsSensorKey.BATTERY_HEALTH,
         native_unit_of_measurement=PERCENTAGE,
         optional=True,
         state_class=SensorStateClass.MEASUREMENT,
-        translation_key=ATTR_BATTERY_HEALTH,
+        translation_key=BmsSensorKey.BATTERY_HEALTH,
         value_fn=lambda data: data.get("battery_health"),
     ),
     BmsEntityDescription(
@@ -118,53 +95,61 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
     ),
     BmsEntityDescription(
         attr_fn=lambda data: cast(
-            dict[str, list[int | float]],
+            dict[str, list[float]],
             (
                 (
-                    {ATTR_BALANCE_CUR: [data.get("balance_current", 0.0)]}
+                    {
+                        BmsEntityStateAttribute.BALANCE_CURRENT: [
+                            data.get("balance_current", 0.0)
+                        ]
+                    }
                     if "balance_current" in data
                     else {}
                 )
                 | (
-                    {ATTR_HEATER_CURRENT: [data.get("heater_current", 0.0)]}
+                    {
+                        BmsEntityStateAttribute.HEATER_CURRENT: [
+                            data.get("heater_current", 0.0)
+                        ]
+                    }
                     if "heater_current" in data
                     else {}
                 )
             ),
         ),
         device_class=SensorDeviceClass.CURRENT,
-        key=ATTR_CURRENT,
+        key=BmsSensorKey.CURRENT,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         state_class=SensorStateClass.MEASUREMENT,
-        translation_key=ATTR_CURRENT,
+        translation_key=BmsSensorKey.CURRENT,
         value_fn=lambda data: data.get("current"),
     ),
     BmsEntityDescription(
         device_class=SensorDeviceClass.ENERGY_STORAGE,
-        key=ATTR_CYCLE_ENRG,
+        key=BmsSensorKey.CYCLE_ENERGY,
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda data: data.get("cycle_energy"),
     ),
     BmsEntityDescription(
-        key=ATTR_CYCLES,
+        key=BmsSensorKey.CYCLES,
         state_class=SensorStateClass.TOTAL_INCREASING,
-        translation_key=ATTR_CYCLES,
+        translation_key=BmsSensorKey.CYCLES,
         value_fn=lambda data: data.get("cycles"),
     ),
     BmsEntityDescription(
         entity_category=EntityCategory.DIAGNOSTIC,
-        key=ATTR_DESIGN_CAP,
+        key=BmsSensorKey.DESIGN_CAPACITY,
         native_unit_of_measurement="Ah",
         optional=True,
         state_class=SensorStateClass.MEASUREMENT,
-        translation_key=ATTR_DESIGN_CAP,
+        translation_key=BmsSensorKey.DESIGN_CAPACITY,
         value_fn=lambda data: data.get("design_capacity"),
     ),
     BmsEntityDescription(
         device_class=SensorDeviceClass.POWER,
-        key=ATTR_POWER,
+        key=BmsSensorKey.POWER,
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
@@ -172,78 +157,86 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
     ),
     BmsEntityDescription(
         device_class=SensorDeviceClass.DURATION,
-        key=ATTR_RUNTIME,
+        key=BmsSensorKey.RUNTIME,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         suggested_unit_of_measurement=UnitOfTime.HOURS,
         state_class=SensorStateClass.MEASUREMENT,
-        translation_key=ATTR_RUNTIME,
+        translation_key=BmsSensorKey.RUNTIME,
         value_fn=lambda data: cast(float | int | str | None, data.get("runtime")),
     ),
     BmsEntityDescription(
         attr_fn=lambda data: (
-            {ATTR_CELL_VOLTAGES: data.get("cell_voltages", [])}
-            if ATTR_CELL_VOLTAGES in data
+            {BmsEntityStateAttribute.CELL_VOLTAGES: data.get("cell_voltages", [])}
+            if "cell_voltages" in data
             else {}
         ),
         device_class=SensorDeviceClass.VOLTAGE,
         entity_category=EntityCategory.DIAGNOSTIC,
-        key=ATTR_DELTA_VOLTAGE,
+        key=BmsSensorKey.DELTA_CELL_VOLTAGE,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=3,
-        translation_key=ATTR_DELTA_VOLTAGE,
+        translation_key=BmsSensorKey.DELTA_CELL_VOLTAGE,
         value_fn=lambda data: data.get("delta_cell_voltage"),
     ),
     BmsEntityDescription(
+        data_key="cell_voltages",
         device_class=SensorDeviceClass.VOLTAGE,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        key=ATTR_MAX_VOLTAGE,
+        key=BmsSensorKey.MAX_CELL_VOLTAGE,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        optional=True,  # n/a on parent if child devices
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=3,
-        translation_key=ATTR_MAX_VOLTAGE,
+        translation_key=BmsSensorKey.MAX_CELL_VOLTAGE,
         value_fn=lambda data: (
             max(cells) if (cells := data.get("cell_voltages", [])) else None
         ),
     ),
     BmsEntityDescription(
+        data_key="cell_voltages",
         device_class=SensorDeviceClass.VOLTAGE,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        key=ATTR_MIN_VOLTAGE,
+        key=BmsSensorKey.MIN_CELL_VOLTAGE,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        optional=True,  # n/a on parent if child devices
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=3,
-        translation_key=ATTR_MIN_VOLTAGE,
+        translation_key=BmsSensorKey.MIN_CELL_VOLTAGE,
         value_fn=lambda data: (
             min(cells) if (cells := data.get("cell_voltages", [])) else None
         ),
     ),
     BmsEntityDescription(
+        data_key="cell_voltages",
         device_class=SensorDeviceClass.ENUM,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        key=ATTR_MAX_VOLTAGE_IDX,
-        translation_key=ATTR_MAX_VOLTAGE_IDX,
+        key=BmsSensorKey.MAX_CELL_VOLTAGE_INDEX,
+        optional=True,  # n/a on parent if child devices
+        translation_key=BmsSensorKey.MAX_CELL_VOLTAGE_INDEX,
         value_fn=lambda data: _cell_voltage_index(data, maximum=True),
     ),
     BmsEntityDescription(
+        data_key="cell_voltages",
         device_class=SensorDeviceClass.ENUM,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        key=ATTR_MIN_VOLTAGE_IDX,
-        translation_key=ATTR_MIN_VOLTAGE_IDX,
+        key=BmsSensorKey.MIN_CELL_VOLTAGE_INDEX,
+        optional=True,  # n/a on parent if child devices
+        translation_key=BmsSensorKey.MIN_CELL_VOLTAGE_INDEX,
         value_fn=lambda data: _cell_voltage_index(data, maximum=False),
     ),
     BmsEntityDescription(
+        data_key="problems",
         device_class=SensorDeviceClass.ENUM,
         entity_category=EntityCategory.DIAGNOSTIC,
-        key=ATTR_PROBLEM_SEVERITY,
-        data_key=ATTR_PROBLEMS,
+        key=BmsSensorKey.PROBLEM_SEVERITY,
         optional=True,
         options=[level.name.lower() for level in Severity],
-        translation_key=ATTR_PROBLEM_SEVERITY,
+        translation_key=BmsSensorKey.PROBLEM_SEVERITY,
         value_fn=lambda data: (
             max(
                 (p.level for p in cast(list[BMSProblem], data.get("problems", []))),
@@ -255,11 +248,11 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
     ),
     BmsEntityDescription(
         entity_category=EntityCategory.DIAGNOSTIC,
-        key=ATTR_PROBLEM_DESCRIPTION,
-        data_key=ATTR_PROBLEMS,
+        key=BmsSensorKey.PROBLEM_DESCRIPTION,
+        data_key="problems",
         entity_type="problem_description",
         optional=True,
-        translation_key=ATTR_PROBLEM_DESCRIPTION,
+        translation_key=BmsSensorKey.PROBLEM_DESCRIPTION,
         value_fn=lambda data: _problem_description(
             cast(list[BMSProblem] | None, data.get("problems"))
         ),
@@ -269,20 +262,20 @@ SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         entity_type="rssi",
-        key=ATTR_RSSI,
+        key=BmsSensorKey.RSSI,
         native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
         state_class=SensorStateClass.MEASUREMENT,
-        translation_key=ATTR_RSSI,
+        translation_key=BmsSensorKey.RSSI,
         value_fn=lambda data: None,
     ),
     BmsEntityDescription(
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         entity_type="lq",
-        key=ATTR_LQ,
+        key=BmsSensorKey.LINK_QUALITY,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
-        translation_key=ATTR_LQ,
+        translation_key=BmsSensorKey.LINK_QUALITY,
         value_fn=lambda data: None,
     ),
 ]
@@ -292,13 +285,69 @@ PACK_SENSOR_TYPES: Final[list[BmsEntityDescription]] = [
     for descr in SENSOR_TYPES
     if descr.key
     not in (
-        ATTR_LQ,
-        ATTR_PROBLEM_SEVERITY,
-        ATTR_PROBLEM_DESCRIPTION,
-        ATTR_RSSI,
-        ATTR_RUNTIME,
+        BmsSensorKey.LINK_QUALITY,
+        BmsSensorKey.PROBLEM_SEVERITY,
+        BmsSensorKey.PROBLEM_DESCRIPTION,
+        BmsSensorKey.RSSI,
+        BmsSensorKey.RUNTIME,
     )
 ]
+
+
+def _limit_description(
+    limit: Limit,
+    device_class: SensorDeviceClass,
+    unit: str,
+    precision: int,
+) -> SensorEntityDescription:
+    return SensorEntityDescription(
+        device_class=device_class,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        key=f"limit_{limit.value}",
+        native_unit_of_measurement=unit,
+        suggested_display_precision=precision,
+        translation_key=f"limit_{limit.value}",
+    )
+
+
+LIMIT_SENSOR_TYPES: Final[dict[Limit, SensorEntityDescription]] = {
+    limit: _limit_description(limit, device_class, unit, precision)
+    for limits, device_class, unit, precision in (
+        (
+            (Limit.CELL_OVP, Limit.CELL_UVP),
+            SensorDeviceClass.VOLTAGE,
+            UnitOfElectricPotential.VOLT,
+            3,
+        ),
+        (
+            (Limit.PACK_OVP, Limit.PACK_UVP),
+            SensorDeviceClass.VOLTAGE,
+            UnitOfElectricPotential.VOLT,
+            1,
+        ),
+        (
+            (Limit.CHARGE_OCP, Limit.DISCHARGE_OCP),
+            SensorDeviceClass.CURRENT,
+            UnitOfElectricCurrent.AMPERE,
+            1,
+        ),
+        (
+            (
+                Limit.CHARGE_OTP,
+                Limit.CHARGE_UTP,
+                Limit.DISCHARGE_OTP,
+                Limit.DISCHARGE_UTP,
+                Limit.FET_OTP,
+                Limit.FET_UTP,
+            ),
+            SensorDeviceClass.TEMPERATURE,
+            UnitOfTemperature.CELSIUS,
+            1,
+        ),
+    )
+    for limit in limits
+}
 
 
 def _problem_description(problems: list[BMSProblem] | None) -> str | None:
@@ -306,7 +355,7 @@ def _problem_description(problems: list[BMSProblem] | None) -> str | None:
     if problems is None:
         return None
     if not problems:
-        return str(Severity.OK.name.lower())
+        return STATE_OK
     ordered: Final = sorted(problems, key=lambda p: p.level, reverse=True)
     worst: Final = ordered[0]
     suffix: Final = f" ({worst.level.name.lower()})" + (
@@ -408,6 +457,22 @@ async def async_setup_entry(
 
     async_add_entities(entities + pack_sensors)
 
+    added_limits: set[Limit] = set()
+
+    @callback
+    def add_limit_sensors() -> None:
+        """Add sensors for limits reported for the first time."""
+        if new_limits := (bms.limits.keys() & LIMIT_SENSOR_TYPES.keys()) - added_limits:
+            added_limits.update(new_limits)
+            async_add_entities(
+                LimitSensor(bms, descr, mac, limit)
+                for limit, descr in LIMIT_SENSOR_TYPES.items()
+                if limit in new_limits
+            )
+
+    add_limit_sensors()
+    config_entry.async_on_unload(bms.async_add_listener(add_limit_sensors))
+
 
 class BMSSensor(CoordinatorEntity[BTBmsCoordinator], SensorEntity):
     """The generic BMS sensor implementation."""
@@ -427,7 +492,7 @@ class BMSSensor(CoordinatorEntity[BTBmsCoordinator], SensorEntity):
 
     @property
     @override
-    def extra_state_attributes(self) -> dict[str, list[int | float]] | None:
+    def extra_state_attributes(self) -> dict[str, list[float]] | None:
         """Return entity specific state attributes, e.g. cell voltages."""
         return self.entity_description.attr_fn(self.coordinator.data)
 
@@ -446,7 +511,7 @@ class ProblemDescrSensor(BMSSensor):
     """Description of all reported problems, worst first."""
 
     _unrecorded_attributes: frozenset[str] = frozenset(
-        {ATTR_PROBLEMS, ATTR_PROBLEM_KINDS}
+        {BmsEntityStateAttribute.PROBLEMS, BmsEntityStateAttribute.PROBLEM_KINDS}
     )
 
     @property
@@ -460,7 +525,7 @@ class ProblemDescrSensor(BMSSensor):
         )
         return {
             "count": len(ordered),
-            ATTR_PROBLEMS: [
+            BmsEntityStateAttribute.PROBLEMS: [
                 {
                     "kind": p.kind.value,
                     "level": p.level.name.lower(),
@@ -468,7 +533,9 @@ class ProblemDescrSensor(BMSSensor):
                 }
                 for p in ordered
             ],
-            ATTR_PROBLEM_KINDS: list(dict.fromkeys(p.kind.value for p in ordered)),
+            BmsEntityStateAttribute.PROBLEM_KINDS: list(
+                dict.fromkeys(p.kind.value for p in ordered)
+            ),
         }
 
 
@@ -488,10 +555,10 @@ class PackSensor(BMSSensor):
         self._attr_unique_id = f"{DOMAIN}-{unique_id}-pack-{pack_index}-{descr.key}"
         self._pack_index = pack_index
         self._config_entry_id = config_entry_id
+        # identifiers are always set by the coordinator constructor
+        identifiers = cast(set[tuple[str, str]], bms.device_info.identifiers)
         self._parent_identifier = next(
-            identifier
-            for domain, identifier in bms.device_info.get("identifiers", set())
-            if domain == DOMAIN
+            identifier for domain, identifier in identifiers if domain == DOMAIN
         )
 
     def _pack_data(self) -> PackSample | None:
@@ -500,7 +567,7 @@ class PackSensor(BMSSensor):
 
     @property
     @override
-    def extra_state_attributes(self) -> dict[str, list[int | float]] | None:
+    def extra_state_attributes(self) -> dict[str, list[float]] | None:
         """Return pack-specific state attributes."""
         pack = self._pack_data()
         return self.entity_description.attr_fn(pack) if pack is not None else None
@@ -528,6 +595,49 @@ class PackSensor(BMSSensor):
             translation_placeholders={"id": str(self._pack_index)},
             parent_device_id=parent_device_id,
         )
+
+
+class LimitSensor(CoordinatorEntity[BTBmsCoordinator], SensorEntity):
+    """A protection threshold configured in the BMS."""
+
+    _unrecorded_attributes: frozenset[str] = frozenset({MATCH_ALL})
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        bms: BTBmsCoordinator,
+        descr: SensorEntityDescription,
+        unique_id: str,
+        limit: Limit,
+    ) -> None:
+        """Initialize the limit sensor."""
+        self._attr_unique_id = f"{DOMAIN}-{unique_id}-{descr.key}"
+        self._attr_device_info = bms.device_info
+        self.entity_description = descr
+        self._limit: Final = limit
+        super().__init__(bms)
+
+    @property
+    @override
+    def native_value(self) -> float | None:
+        """Return the trip point."""
+        threshold = self.coordinator.limits.get(self._limit)
+        return threshold.trip if threshold else None
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, float]:
+        """Return release point and trip delay, if reported."""
+        if not (threshold := self.coordinator.limits.get(self._limit)):
+            return {}
+        return {
+            key: value
+            for key, value in (
+                ("release", threshold.release),
+                ("delay", threshold.delay),
+            )
+            if value is not None
+        }
 
 
 class RSSISensor(SensorEntity):

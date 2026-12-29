@@ -18,6 +18,11 @@
       }
     }
   },
+  "device": {
+    "pack": {
+      "name": "Pack {id}"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "balancer": {
@@ -43,6 +48,9 @@
       "delta_cell_voltage": {
         "name": "Diferença de tensão entre células"
       },
+      "design_capacity": {
+        "name": "Capacidade nominal"
+      },
       "link_quality": {
         "name": "Qualidade de ligação"
       },
@@ -58,17 +66,98 @@
       "min_cell_voltage_index": {
         "name": "Célula com menor tensão"
       },
+      "problem_severity": {
+        "name": "Gravidade do problema",
+        "state": {
+          "ok": "OK",
+          "info": "Informação",
+          "warn": "Aviso",
+          "protect": "Proteção",
+          "fault": "Falha"
+        }
+      },
+      "problem_description": {
+        "name": "Descrição do problema"
+      },
       "runtime": {
         "name": "Tempo de funcionamento"
+      },
+      "temperature_generic": {
+        "name": "Temperatura genérica do sensor #{id}"
+      },
+      "temperature_cell": {
+        "name": "Temperatura da célula do sensor #{id}"
+      },
+      "temperature_cell_max": {
+        "name": "Temperatura mais alta das células do sensor #{id}"
+      },
+      "temperature_cell_min": {
+        "name": "Temperatura mais baixa das células do sensor #{id}"
+      },
+      "temperature_mosfet": {
+        "name": "Temperatura do MOSFET do sensor #{id}"
+      },
+      "temperature_pcb": {
+        "name": "Temperatura da placa do sensor #{id}"
+      },
+      "temperature_heater": {
+        "name": "Temperatura do aquecedor do sensor #{id}"
+      },
+      "temperature_balancer": {
+        "name": "Temperatura do balanceador do sensor #{id}"
+      },
+      "temperature_ambient": {
+        "name": "Temperatura ambiente do sensor #{id}"
       }
     }
   },
   "exceptions": {
+    "bms_com_fail": {
+      "message": "A comunicação com o BMS falhou: {err_msg}; a intensidade do sinal é {rssi} dBm."
+    },
+    "bms_com_fail_rssi": {
+      "message": "A comunicação com o BMS falhou: {err_msg}. Tente aumentar a intensidade do sinal, que está em {rssi} dBm."
+    },
+    "bms_no_valid_data": {
+      "message": "O BMS não forneceu dados válidos."
+    },
+    "bms_timeout": {
+      "message": "A comunicação com o BMS excedeu o tempo limite."
+    },
     "device_not_found": {
       "message": "Não foi possível encontrar o BMS ({mac}) via Bluetooth."
     },
     "missing_unique_id": {
       "message": "ID único em falta para o dispositivo."
     }
-  }  
+  },
+  "options": {
+    "abort": {
+      "device_has_no_options": "Este dispositivo não suporta opções de configuração.",
+      "not_supported": "Configuração do dispositivo não suportada."
+    },
+    "step": {
+      "init": {
+        "data": {
+          "password": "Palavra-passe do dispositivo"
+        },
+        "data_description": {
+          "password": "Palavra-passe opcional para desbloquear o dispositivo."
+        },
+        "sections": {
+          "advanced_options": {
+            "data": {
+              "keep_alive": "Manter a ligação ativa entre atualizações"
+            },
+            "data_description": {
+              "keep_alive": "Mantém a ligação Bluetooth entre ciclos de atualização. Desativar esta opção reduz a fiabilidade da ligação ao BMS e só é recomendado como último recurso, quando um adaptador Bluetooth de ligação única (p. ex. Realtek RTL8761B) é partilhado com outras integrações. Considere antes usar um adaptador Bluetooth dedicado."
+            },
+            "name": "Opções avançadas"
+          }
+        },
+        "title": "Opções de ligação",
+        "description": "A opção de palavra-passe só está disponível se o dispositivo a suportar."
+      }
+    }
+  }
 }

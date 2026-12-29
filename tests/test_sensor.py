@@ -5,12 +5,16 @@ import random
 from typing import Final
 
 from aiobmsble import (
+    BMSLimits,
     BMSProblem,
     BMSSample,
+    BMSTimeoutError,
+    Limit,
     PackSample,
     PrbType,
     Severity,
     TempSensor as TS,
+    Threshold,
 )
 from habluetooth import BluetoothServiceInfoBleak
 import pytest
@@ -18,33 +22,25 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.bms_ble import sensor as sensor_module
 from custom_components.bms_ble.const import (
-    ATTR_BALANCE_CUR,
-    ATTR_BATTERY_HEALTH,
-    ATTR_CELL_VOLTAGES,
-    ATTR_CURRENT,
-    ATTR_CYCLES,
-    ATTR_DELTA_VOLTAGE,
-    ATTR_DESIGN_CAP,
-    ATTR_LQ,
-    ATTR_POWER,
-    ATTR_RUNTIME,
     DOMAIN,
     UPDATE_INTERVAL,
+    BmsEntityStateAttribute,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import (
-    ATTR_TEMPERATURE,
-    ATTR_VOLTAGE,
-    MAX_LENGTH_STATE_STATE,
-    STATE_UNKNOWN,
-)
+from homeassistant.const import MAX_LENGTH_STATE_STATE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.entity_component import async_update_entity
 import homeassistant.util.dt as dt_util
 
 from .bluetooth import inject_bluetooth_service_info_bleak
-from .conftest import PACK_SENSORS, SENSORS, mock_config, mock_devinfo_min
+from .conftest import (
+    PACK_SENSORS,
+    SENSORS,
+    mock_config,
+    mock_devinfo_min,
+    mock_update_min,
+)
 
 DEV_NAME: Final[str] = "sensor.config_test_dummy_bms"
 PACK_NAME: Final[str] = "pack"
@@ -100,21 +96,21 @@ async def test_update(
         )
 
     _result_dict: Final[dict[str, str]] = {
-        f"{DEV_NAME}_{ATTR_VOLTAGE}": "17.0",
+        f"{DEV_NAME}_voltage": "17.0",
         f"{DEV_NAME}_battery": "42",
-        f"{DEV_NAME}_{ATTR_BATTERY_HEALTH}": "73",
-        f"{DEV_NAME}_{ATTR_TEMPERATURE}": "43.86",
-        f"{DEV_NAME}_{ATTR_CURRENT}": "1.5",
-        f"{DEV_NAME}_{ATTR_DESIGN_CAP}": "200",
+        f"{DEV_NAME}_battery_health": "73",
+        f"{DEV_NAME}_temperature": "43.86",
+        f"{DEV_NAME}_current": "1.5",
+        f"{DEV_NAME}_design_capacity": "200",
         f"{DEV_NAME}_stored_energy": STATE_UNKNOWN,
-        f"{DEV_NAME}_{ATTR_CYCLES}": STATE_UNKNOWN,
-        f"{DEV_NAME}_{ATTR_DELTA_VOLTAGE}": "0.123",
+        f"{DEV_NAME}_cycles": STATE_UNKNOWN,
+        f"{DEV_NAME}_delta_cell_voltage": "0.123",
         f"{DEV_NAME}_highest_cell_voltage": "3.123",
         f"{DEV_NAME}_lowest_cell_voltage": "3",
         f"{DEV_NAME}_cell_with_highest_voltage": "3",
         f"{DEV_NAME}_cell_with_lowest_voltage": "2",
-        f"{DEV_NAME}_{ATTR_POWER}": STATE_UNKNOWN,
-        f"{DEV_NAME}_{ATTR_RUNTIME}": STATE_UNKNOWN,
+        f"{DEV_NAME}_power": STATE_UNKNOWN,
+        f"{DEV_NAME}_runtime": STATE_UNKNOWN,
         f"{DEV_NAME}_problem_severity": "warn",
         f"{DEV_NAME}_problem_description": "mock_problem (warn)",
         f"{DEV_NAME}_{PACK_NAME}_1_battery": "1.0",
@@ -169,7 +165,7 @@ async def test_update(
     assert (
         data
         == {
-            f"{DEV_NAME}_{ATTR_LQ}": "0",
+            f"{DEV_NAME}_link_quality": "0",
             f"{DEV_NAME}_signal_strength": STATE_UNKNOWN,
         }
         | _result_dict
@@ -181,9 +177,9 @@ async def test_update(
     # check that link quality has been updated, since the coordinator and the LQ sensor are
     # asynchronous to each other, a race condition can happen, thus update LQ sensor again
     # to cover the case that LQ is updated before the coordinator changes the value
-    lq: Final[State | None] = hass.states.get(f"{DEV_NAME}_{ATTR_LQ}")
+    lq: Final[State | None] = hass.states.get(f"{DEV_NAME}_link_quality")
     assert lq is not None and int(lq.state) >= 50
-    await async_update_entity(hass, f"{DEV_NAME}_{ATTR_LQ}")
+    await async_update_entity(hass, f"{DEV_NAME}_link_quality")
     await hass.async_block_till_done()
 
     data = {  # check sensors only (ignore other platforms)
@@ -193,7 +189,7 @@ async def test_update(
     assert (
         data
         == {
-            f"{DEV_NAME}_{ATTR_LQ}": "66",  # initial update + one UPDATE_INTERVAL
+            f"{DEV_NAME}_link_quality": "66",  # initial update + one UPDATE_INTERVAL
             f"{DEV_NAME}_signal_strength": "-61",
         }
         | _result_dict
@@ -232,14 +228,18 @@ async def test_update(
         assert pack_entity.device_id in pack_device_ids
 
     for sensor, attribute, value in (
-        (ATTR_DELTA_VOLTAGE, ATTR_CELL_VOLTAGES, [3.1, 3, 3.123]),
-        (ATTR_CURRENT, ATTR_BALANCE_CUR, [-1.234]),
-        (ATTR_CURRENT, "heater_current", [2.5]),
+        (
+            "delta_cell_voltage",
+            BmsEntityStateAttribute.CELL_VOLTAGES,
+            [3.1, 3, 3.123],
+        ),
+        ("current", BmsEntityStateAttribute.BALANCE_CURRENT, [-1.234]),
+        ("current", BmsEntityStateAttribute.HEATER_CURRENT, [2.5]),
     ):
         state: State | None = hass.states.get(f"{DEV_NAME}_{sensor}")
-        assert (
-            state is not None and state.attributes[attribute] == value
-        ), f"failed to verify attribute {attribute} for sensor {sensor}"
+        assert state is not None and state.attributes[attribute] == value, (
+            f"failed to verify attribute {attribute} for sensor {sensor}"
+        )
 
     for sensor in ("highest_cell_voltage", "lowest_cell_voltage"):
         state = hass.states.get(f"{DEV_NAME}_{sensor}")
@@ -439,10 +439,10 @@ async def test_pack_data_incomplete(
         }
 
     main_states: Final[dict[str, str]] = {
-        f"{DEV_NAME}_{ATTR_VOLTAGE}": "17.0",
+        f"{DEV_NAME}_voltage": "17.0",
         f"{DEV_NAME}_battery": "42",
-        f"{DEV_NAME}_{ATTR_TEMPERATURE}": "43.86",
-        f"{DEV_NAME}_{ATTR_CURRENT}": "1.5",
+        f"{DEV_NAME}_temperature": "43.86",
+        f"{DEV_NAME}_current": "1.5",
     }
 
     for entity_id, state in main_states.items():
@@ -465,13 +465,124 @@ async def test_pack_data_incomplete(
 
     for entity in hass.states.async_all(["sensor"]):
         if f"_{PACK_NAME}_" in entity.entity_id:
-            assert not set(entity.attributes) & {ATTR_CELL_VOLTAGES, "cell_number"}
+            assert not set(entity.attributes) & {
+                BmsEntityStateAttribute.CELL_VOLTAGES,
+                "cell_number",
+            }
 
     # pack data returns with the following update
     update_with_packs = True
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=UPDATE_INTERVAL))
     await hass.async_block_till_done(wait_background_tasks=True)
     assert sensor_states(pack=True) == pack_result
+
+
+@pytest.mark.usefixtures(
+    "enable_bluetooth", "patch_default_bleak_client", "patch_entity_enabled_default"
+)
+@pytest.mark.parametrize("fail_first", [False, True], ids=["on_init", "retry"])
+async def test_limit_sensors(
+    monkeypatch: pytest.MonkeyPatch,
+    bt_discovery: BluetoothServiceInfoBleak,
+    fail_first: bool,
+    hass: HomeAssistant,
+) -> None:
+    """Test that only reported limits get sensors, also if first reported later."""
+
+    limits = BMSLimits({
+        Limit.CELL_OVP: Threshold(trip=3.65, release=3.4, delay=1.0),
+        Limit.CHARGE_UTP: Threshold(trip=0.0),
+    })
+    available: bool = not fail_first
+
+    async def patch_limits(_self) -> BMSLimits:
+        if not available:
+            raise BMSTimeoutError
+        return limits
+
+    bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
+    monkeypatch.setattr(f"{bms_class}.device_info", mock_devinfo_min)
+    monkeypatch.setattr(f"{bms_class}.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_class}.limits", patch_limits)
+
+    config: MockConfigEntry = mock_config()
+    config.add_to_hass(hass)
+    inject_bluetooth_service_info_bleak(hass, bt_discovery)
+    assert await hass.config_entries.async_setup(config.entry_id)
+    await hass.async_block_till_done()
+    assert config.state is ConfigEntryState.LOADED
+
+    def limit_states() -> dict[str, str]:
+        return {
+            entity.entity_id: entity.state
+            for entity in hass.states.async_all(["sensor"])
+            if entity.entity_id.endswith("_limit")
+        }
+
+    if fail_first:
+        assert not limit_states()
+        available = True
+        async_fire_time_changed(
+            hass, dt_util.utcnow() + timedelta(seconds=UPDATE_INTERVAL)
+        )
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert limit_states() == {
+        f"{DEV_NAME}_cell_overvoltage_limit": "3.65",
+        f"{DEV_NAME}_charge_undertemperature_limit": "0.0",
+    }
+    state: State | None = hass.states.get(f"{DEV_NAME}_cell_overvoltage_limit")
+    assert state is not None
+    assert state.attributes["release"] == 3.4
+    assert state.attributes["delay"] == 1.0
+    state = hass.states.get(f"{DEV_NAME}_charge_undertemperature_limit")
+    assert state is not None
+    assert not {"release", "delay"} & set(state.attributes)
+
+    bms = config.runtime_data
+    bms.limits.pop(Limit.CELL_OVP)
+    bms.async_update_listeners()
+    await hass.async_block_till_done()
+
+    state = hass.states.get(f"{DEV_NAME}_cell_overvoltage_limit")
+    assert state is not None
+    assert state.state == STATE_UNKNOWN
+    assert not {"release", "delay"} & set(state.attributes)
+
+
+@pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
+async def test_limit_sensors_disabled_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+    bt_discovery: BluetoothServiceInfoBleak,
+    hass: HomeAssistant,
+) -> None:
+    """Test that all limit sensors are registered disabled."""
+
+    async def patch_limits(_self) -> BMSLimits:
+        return BMSLimits({limit: Threshold(trip=1.0) for limit in Limit})
+
+    bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
+    monkeypatch.setattr(f"{bms_class}.device_info", mock_devinfo_min)
+    monkeypatch.setattr(f"{bms_class}.update", mock_update_min)
+    monkeypatch.setattr(f"{bms_class}.limits", patch_limits)
+
+    config: MockConfigEntry = mock_config()
+    config.add_to_hass(hass)
+    inject_bluetooth_service_info_bleak(hass, bt_discovery)
+    assert await hass.config_entries.async_setup(config.entry_id)
+    await hass.async_block_till_done()
+
+    entries: list[er.RegistryEntry] = [
+        entry
+        for entry in er.async_entries_for_config_entry(
+            er.async_get(hass), config.entry_id
+        )
+        if "-limit_" in entry.unique_id
+    ]
+    assert len(entries) == len(Limit)
+    assert all(
+        entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION for entry in entries
+    )
 
 
 def test_cell_voltage_index_randomizes(monkeypatch: pytest.MonkeyPatch) -> None:

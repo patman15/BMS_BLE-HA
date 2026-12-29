@@ -10,25 +10,14 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
-from homeassistant.const import ATTR_BATTERY_CHARGING, EntityCategory
+from homeassistant.const import ATTR_BATTERY_CHARGING, MATCH_ALL, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import BTBmsConfigEntry
-from .const import (
-    ATTR_BALANCER,
-    ATTR_BALANCING_CELLS,
-    ATTR_BATTERY_MODE,
-    ATTR_CELL_COUNT,
-    ATTR_CHRG_MOSFET,
-    ATTR_DISCHRG_MOSFET,
-    ATTR_HEATER,
-    ATTR_PROBLEM,
-    ATTR_PROBLEM_CODE,
-    DOMAIN,
-)
+from .const import DOMAIN, BmsBinarySensorKey, BmsEntityStateAttribute
 from .coordinator import BTBmsCoordinator
 
 PARALLEL_UPDATES = 0
@@ -44,11 +33,11 @@ BINARY_SENSOR_TYPES: list[BmsBinaryEntityDescription] = [
     BmsBinaryEntityDescription(
         attr_fn=lambda data: (
             {
-                ATTR_BATTERY_MODE: data.get(
-                    ATTR_BATTERY_MODE, BMSMode.UNKNOWN
+                BmsEntityStateAttribute.BATTERY_MODE: data.get(
+                    "battery_mode", BMSMode.UNKNOWN
                 ).name.lower()
             }
-            if ATTR_BATTERY_MODE in data
+            if "battery_mode" in data
             else {}
         ),
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
@@ -57,48 +46,48 @@ BINARY_SENSOR_TYPES: list[BmsBinaryEntityDescription] = [
     BmsBinaryEntityDescription(
         attr_fn=lambda data: (
             {
-                ATTR_BALANCING_CELLS: f"{data.get(ATTR_BALANCING_CELLS, 0):0{data.get(ATTR_CELL_COUNT, 8)}b}"[
+                BmsEntityStateAttribute.BALANCING_CELLS: f"{data.get('balancing_cells', 0):0{data.get('cell_count', 8)}b}"[
                     ::-1
                 ]
             }
-            if data.get(ATTR_BALANCING_CELLS)
+            if data.get("balancing_cells")
             else {}
         ),
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        key=ATTR_BALANCER,
-        translation_key=ATTR_BALANCER,
+        key=BmsBinarySensorKey.BALANCER,
+        translation_key=BmsBinarySensorKey.BALANCER,
     ),
     BmsBinaryEntityDescription(
         device_class=BinarySensorDeviceClass.POWER,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        key=ATTR_CHRG_MOSFET,
-        translation_key=ATTR_CHRG_MOSFET,
+        key=BmsBinarySensorKey.CHARGE_MOSFET,
+        translation_key=BmsBinarySensorKey.CHARGE_MOSFET,
     ),
     BmsBinaryEntityDescription(
         device_class=BinarySensorDeviceClass.POWER,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        key=ATTR_DISCHRG_MOSFET,
-        translation_key=ATTR_DISCHRG_MOSFET,
+        key=BmsBinarySensorKey.DISCHARGE_MOSFET,
+        translation_key=BmsBinarySensorKey.DISCHARGE_MOSFET,
     ),
     BmsBinaryEntityDescription(
         device_class=BinarySensorDeviceClass.HEAT,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        key=ATTR_HEATER,
-        translation_key=ATTR_HEATER,
+        key=BmsBinarySensorKey.HEATER,
+        translation_key=BmsBinarySensorKey.HEATER,
     ),
     BmsBinaryEntityDescription(
         attr_fn=lambda data: (
-            {ATTR_PROBLEM_CODE: hex(data.get("problem_code", 0))}
+            {BmsEntityStateAttribute.PROBLEM_CODE: hex(data.get("problem_code", 0))}
             if "problem_code" in data
             else {}
         ),
         device_class=BinarySensorDeviceClass.PROBLEM,
         entity_category=EntityCategory.DIAGNOSTIC,
-        key=ATTR_PROBLEM,
+        key=BmsBinarySensorKey.PROBLEM,
     ),
 ]
 
@@ -122,7 +111,7 @@ async def async_setup_entry(
 class BMSBinarySensor(CoordinatorEntity[BTBmsCoordinator], BinarySensorEntity):
     """The generic BMS binary sensor implementation."""
 
-    _unrecorded_attributes: frozenset[str] = frozenset({ATTR_BALANCING_CELLS})
+    _unrecorded_attributes: frozenset[str] = frozenset({MATCH_ALL})
     entity_description: BmsBinaryEntityDescription
 
     def __init__(

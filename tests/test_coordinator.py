@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 import contextlib
 from typing import Final
 
-from aiobmsble import BMSSample
+from aiobmsble import BMSLimits, BMSSample, Limit, Threshold
 from aiobmsble.exceptions import (
     BMSAuthError,
     BMSCommandRejectedError,
@@ -18,14 +18,6 @@ from aiobmsble.exceptions import (
 from habluetooth import BluetoothServiceInfoBleak
 import pytest
 
-from custom_components.bms_ble.const import (
-    ATTR_CURRENT,
-    ATTR_CYCLE_CHRG,
-    ATTR_CYCLE_ENRG,
-    ATTR_CYCLES,
-    ATTR_POWER,
-    ATTR_PROBLEM,
-)
 from custom_components.bms_ble.coordinator import BTBmsCoordinator
 from homeassistant.const import ATTR_BATTERY_CHARGING, ATTR_VOLTAGE
 from homeassistant.core import HomeAssistant
@@ -69,12 +61,12 @@ async def test_update(
 
     assert result == {
         ATTR_VOLTAGE: 13,
-        ATTR_CURRENT: 1.7,
-        ATTR_CYCLE_ENRG: 247,
-        ATTR_CYCLE_CHRG: 19,
-        ATTR_CYCLES: 23,
-        ATTR_POWER: 22.1,
-        ATTR_PROBLEM: False,
+        "current": 1.7,
+        "cycle_energy": 247,
+        "cycle_charge": 19,
+        "cycles": 23,
+        "power": 22.1,
+        "problem": False,
         ATTR_BATTERY_CHARGING: True,
     }
     assert coordinator.rssi == (-61 if advertisement_avail else None)
@@ -88,6 +80,44 @@ async def test_update(
 
     assert coordinator.rssi == (-85 if advertisement_avail else None)
     assert coordinator.link_quality == 66
+
+    await coordinator.async_shutdown()
+
+
+@pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
+async def test_limits_reconnect(
+    monkeypatch: pytest.MonkeyPatch,
+    bt_discovery: BluetoothServiceInfoBleak,
+    hass: HomeAssistant,
+) -> None:
+    """Test that limits are queried again only after a reconnect."""
+    queries: int = 0
+
+    async def patch_limits(_self) -> BMSLimits:
+        nonlocal queries
+        queries += 1
+        await _self._connect()
+        return BMSLimits({Limit.CELL_OVP: Threshold(trip=3.0 + queries)})
+
+    monkeypatch.setattr(MockBMS, "limits", patch_limits)
+    bms: Final[MockBMS] = mock_bms()
+    config = mock_config(bms="limits")
+    coordinator = BTBmsCoordinator(hass, bt_discovery.device, bms, config)
+
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    assert queries == 1
+
+    await bms.disconnect()
+    await coordinator.async_refresh()
+    assert queries == 1
+
+    monkeypatch.setattr(bms, "_exception", BMSError())
+    await coordinator.async_refresh()
+    monkeypatch.setattr(bms, "_exception", None)
+    await coordinator.async_refresh()
+    assert queries == 2
+    assert coordinator.limits[Limit.CELL_OVP].trip == 3.0 + queries
 
     await coordinator.async_shutdown()
 
