@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Final
 from unittest.mock import AsyncMock
 
-from aiobmsble import BMSConfig
+from aiobmsble import BMSConfig, BMSSample
 from aiobmsble.test_data import BMSAdvSample, bms_advertisements
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
@@ -30,7 +30,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
 )
 from homeassistant.const import ATTR_BATTERY_CHARGING, CONF_ADDRESS, CONF_PASSWORD
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import BluetoothMatcherOptional
@@ -774,8 +774,9 @@ async def test_migrate_entry_from_v2_0(
             f"{DOMAIN}-nochange-delta_cell_voltage",
         ),
         (f"{DOMAIN}-myJBD-test-battery_level", f"{DOMAIN}-myJBD-test-battery_level"),
+        ("myBMS-cycle_capacity", f"{DOMAIN}-cc:cc:cc:cc:cc:cc-cycle_energy"),
     ],
-    ids=["add_domain", "cdv_upd_v0", "cdv_upd_v1", "cdv_keep", "no_migration"],
+    ids=["add_domain", "cdv_upd_v0", "cdv_upd_v1", "cdv_keep", "no_migration", "cycle_energy_v0"],
 )
 async def test_migrate_unique_id(
     hass: HomeAssistant, unique_id_old, unique_id_new
@@ -805,3 +806,113 @@ async def test_migrate_unique_id(
     )
     assert (modified_entry) is not None
     assert modified_entry.unique_id == unique_id_new
+
+
+@pytest.mark.usefixtures("enable_bluetooth")
+@pytest.mark.parametrize("pack", ["", "pack-1-"], ids=["main", "pack"])
+@pytest.mark.parametrize("upgraded", [False, True], ids=["old_only", "both"])
+async def test_migrate_cycle_energy(
+    hass: HomeAssistant, pack: str, upgraded: bool
+) -> None:
+    """Verify cycle_capacity is renamed to cycle_energy, both are kept if they exist."""
+    cfg: MockConfigEntry = mock_config("jikong_bms")
+    cfg.add_to_hass(hass)
+    prefix: Final[str] = f"{DOMAIN}-cc:cc:cc:cc:cc:cc-{pack}"
+
+    ent_reg: er.EntityRegistry = er.async_get(hass)
+    entry_old: Final[er.RegistryEntry] = ent_reg.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{prefix}cycle_capacity",
+        config_entry=cfg,
+        suggested_object_id="bms_cycle_capacity",
+    )
+    entry_other: Final[er.RegistryEntry] = ent_reg.async_get_or_create(
+        "sensor", DOMAIN, f"{prefix}cycle_charge", config_entry=cfg
+    )
+    entry_new: er.RegistryEntry | None = None
+    if upgraded:
+        entry_new = ent_reg.async_get_or_create(
+            "sensor",
+            DOMAIN,
+            f"{prefix}cycle_energy",
+            config_entry=cfg,
+            suggested_object_id="bms_energy_storage",
+        )
+
+    await hass.config_entries.async_setup(cfg.entry_id)
+    await hass.async_block_till_done()
+
+    # old entity is renamed in place, unless the new unique_id exists already
+    migrated: Final[er.RegistryEntry | None] = ent_reg.async_get(entry_old.entity_id)
+    assert migrated is not None
+    assert migrated.unique_id == (
+        entry_old.unique_id if upgraded else f"{prefix}cycle_energy"
+    )
+    if entry_new is not None:
+        assert ent_reg.async_get(entry_new.entity_id) == entry_new
+    assert ent_reg.async_get(entry_other.entity_id) == entry_other
+    assert len(er.async_entries_for_config_entry(ent_reg, cfg.entry_id)) == (
+        3 if upgraded else 2
+    )
+
+
+@pytest.mark.usefixtures("enable_bluetooth", "patch_default_bleak_client")
+@pytest.mark.parametrize("upgraded", [False, True], ids=["old_only", "both"])
+async def test_migrate_cycle_energy_setup(
+    monkeypatch: pytest.MonkeyPatch,
+    bt_discovery: BluetoothServiceInfoBleak,
+    hass: HomeAssistant,
+    upgraded: bool,
+) -> None:
+    """Verify the sensor platform reuses the migrated entity, no duplicates."""
+
+    async def mock_update_energy(self) -> BMSSample:
+        return await mock_update_min(self) | BMSSample(cycle_energy=247)
+
+    bms_class: Final[str] = "aiobmsble.bms.dummy_bms.BMS"
+    monkeypatch.setattr(f"{bms_class}.device_info", mock_devinfo_min)
+    monkeypatch.setattr(f"{bms_class}.update", mock_update_energy)
+    monkeypatch.setattr(f"{bms_class}.limits", mock_limits)
+
+    cfg: MockConfigEntry = mock_config()
+    cfg.add_to_hass(hass)
+    unique_id: Final[str] = f"{DOMAIN}-cc:cc:cc:cc:cc:cc-cycle_%s"
+
+    ent_reg: er.EntityRegistry = er.async_get(hass)
+    ent_reg.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        unique_id % "capacity",
+        config_entry=cfg,
+        suggested_object_id="bms_cycle_capacity",
+    )
+    if upgraded:
+        ent_reg.async_get_or_create(
+            "sensor",
+            DOMAIN,
+            unique_id % "energy",
+            config_entry=cfg,
+            suggested_object_id="bms_energy_storage",
+        )
+
+    inject_bluetooth_service_info_bleak(hass, bt_discovery)
+    assert await hass.config_entries.async_setup(cfg.entry_id)
+    await hass.async_block_till_done()
+    assert cfg.state is ConfigEntryState.LOADED
+
+    # the sensor platform uses the entity with the new unique_id, no duplicate is added
+    live_id: Final[str] = (
+        "sensor.bms_energy_storage" if upgraded else "sensor.bms_cycle_capacity"
+    )
+    assert (
+        ent_reg.async_get_entity_id("sensor", DOMAIN, unique_id % "energy") == live_id
+    )
+    state: Final[State | None] = hass.states.get(live_id)
+    assert state is not None
+    assert float(state.state) == 247
+    # with both entities existing, the old one is left untouched
+    assert ent_reg.async_get_entity_id("sensor", DOMAIN, unique_id % "capacity") == (
+        "sensor.bms_cycle_capacity" if upgraded else None
+    )
+    assert (ent_reg.async_get("sensor.bms_energy_storage") is not None) is upgraded

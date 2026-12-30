@@ -152,7 +152,12 @@ def migrate_sensor_entities(
     hass: HomeAssistant,
     config_entry: BTBmsConfigEntry,
 ) -> None:
-    """Migrate old unique_ids with wrong format (name) to new format (MAC address) if needed."""
+    """Migrate old unique_ids with wrong format (name) to new format (MAC address) if needed.
+
+    Entities are renamed in place, since the entity_id links the recorded history.
+    An entity is left untouched if its new unique_id exists already (e.g. the user
+    upgraded before the migration existed), since unique_ids must be unique.
+    """
     ent_reg: Final[er.EntityRegistry] = er.async_get(hass)
     entities: Final[er.EntityRegistryItems] = ent_reg.entities
 
@@ -164,8 +169,19 @@ def migrate_sensor_entities(
         # rename delta_voltage sensor to be consistent with min/max cell voltage sensor
         if unique_id.endswith("-delta_voltage"):
             unique_id = unique_id.removesuffix("-delta_voltage") + "-delta_cell_voltage"
+        # rename cycle_capacity sensor to cycle_energy (unit is Wh)
+        if unique_id.endswith("-cycle_capacity"):
+            unique_id = unique_id.removesuffix("-cycle_capacity") + "-cycle_energy"
 
         if unique_id == entry.unique_id:
+            continue
+
+        if ent_reg.async_get_entity_id(entry.domain, entry.platform, unique_id):
+            LOGGER.debug(
+                "not migrating %s, new unique_id '%s' exists already",
+                entry.entity_id,
+                unique_id,
+            )
             continue
 
         LOGGER.debug(
