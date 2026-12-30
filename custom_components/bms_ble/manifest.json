@@ -155,5 +155,5 @@
   "loggers": ["bleak_retry_connector", "aiobmsble"],
   "quality_scale": "silver",
   "requirements": ["aiobmsble==1.0.1"],
-  "version": "3.0.0"
+  "version": "3.0.1"
 }
