@@ -48,6 +48,9 @@
       "local_name": "LT-*"
     },
     {
+      "local_name": "M-12V*"
+    },    
+    {
       "local_name": "PC-????"
     },
     {
