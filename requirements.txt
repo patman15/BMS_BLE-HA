@@ -1,5 +1,5 @@
 homeassistant==2026.12.2
-aiobmsble==1.0.1
+aiobmsble @ git+https://github.com/patman15/aiobmsble.git@issue-934-new-bms
 ruff~=0.17.5
 pylint~=4.1.4
 pylint-per-file-ignores~=4.0.0
